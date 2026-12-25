@@ -117,11 +117,15 @@ export async function createComment(options: CreateCommentOptions) {
  * @returns {Promise<Array<object>>} Array of comments
  */
 export async function getComments(cardId: string) {
+  const comments: z.infer<typeof PlankaCommentSchema>[] = [];
   try {
-    const response = await plankaRequest(`/api/cards/${cardId}/comments`);
-    const parsedResponse = CommentsResponseSchema.parse(response);
-    return parsedResponse.items;
+    for await (const { items } of commentPages(cardId)) {
+      comments.push(...items);
+      if (items.length < 50) break;
+    }
+    return comments;
   } catch (error) {
+    if (comments.length) throw error;
     console.error(`Error getting comments for card ${cardId}:`, error);
     return [];
   }
@@ -142,24 +146,31 @@ export async function getComment(cardId: string, id: string) {
   return comment;
 }
 
-async function findComment(cardId: string, id: string) {
+async function* commentPages(cardId: string) {
   let beforeId: string | undefined;
+  const path = `/api/cards/${cardId}/comments`;
   while (true) {
-    const path = `/api/cards/${cardId}/comments`;
     const response = await plankaRequest(
       beforeId ? `${path}?beforeId=${encodeURIComponent(beforeId)}` : path,
     );
-    const { items, included } = CommentsResponseSchema.parse(response);
+    const page = CommentsResponseSchema.parse(response);
+    const lastId = page.items.at(-1)?.id;
+    if (!lastId) return;
+    if (beforeId === lastId) throw new Error("Planka repeated the same comment page");
+    yield page;
+    beforeId = lastId;
+  }
+}
+
+async function findComment(cardId: string, id: string) {
+  for await (const { items, included } of commentPages(cardId)) {
     const comment = items.find((item) => item.id === id);
     if (comment) {
       const author = included?.users?.find((user) => user.id === comment.userId);
       return { comment, author };
     }
-    const lastId = items.at(-1)?.id;
-    if (!lastId || beforeId === lastId)
-      throw new Error(`Comment ${id} not found on card ${cardId}`);
-    beforeId = lastId;
   }
+  throw new Error(`Comment ${id} not found on card ${cardId}`);
 }
 
 /**

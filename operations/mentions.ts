@@ -10,7 +10,7 @@ const boardMembers = z.object({
 
 // Planka stores mentions as @[username](userId). Only board members can be tagged.
 export async function resolveMentions(text: string, resource: "lists" | "cards", id: string) {
-  const pattern = /(^|[^a-z0-9._])@([a-z0-9._]+)/gi;
+  const pattern = /(^|[^a-z0-9._])@([a-z0-9]+(?:[._][a-z0-9]+)*)/gi;
   if (!pattern.test(text)) return text;
 
   const response = await plankaRequest(`/api/${resource}/${id}`);

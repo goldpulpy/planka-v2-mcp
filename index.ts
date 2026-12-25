@@ -951,9 +951,13 @@ registerTool(
   {
     action: z.enum(["get_all", "create", "update", "delete"]),
     id: z.string().min(1).optional().describe("Webhook ID for update or delete"),
+    allowUnscoped: z
+      .boolean()
+      .optional()
+      .describe("Allow update to remove the last scope and receive instance-wide events"),
     ...webhooks.WebhookOptionsSchema.shape,
   },
-  async ({ action, id, ...options }) => {
+  async ({ action, id, allowUnscoped, ...options }) => {
     let result;
     switch (action) {
       case "get_all":
@@ -964,7 +968,7 @@ registerTool(
         break;
       case "update":
         if (!id) throw new Error("id is required for update action");
-        result = await webhooks.updateWebhook(id, options);
+        result = await webhooks.updateWebhook(id, options, allowUnscoped);
         break;
       case "delete":
         if (!id) throw new Error("id is required for delete action");

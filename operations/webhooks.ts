@@ -49,9 +49,22 @@ export async function createWebhook(options: WebhookOptions) {
   return z.object({ item: webhook }).parse(response).item;
 }
 
-export async function updateWebhook(id: string, options: WebhookOptions) {
+export async function updateWebhook(id: string, options: WebhookOptions, allowUnscoped = false) {
   if (!Object.keys(options).length) throw new Error("Provide a webhook setting to update");
   await requireScopedWebhooks();
+  if (
+    !allowUnscoped &&
+    (options.projectId === null || options.boardId === null || options.userId === null)
+  ) {
+    const current = (await getWebhooks()).find((hook) => hook.id === id);
+    if (!current) throw new Error("Webhook not found");
+    const updated = { ...current, ...options };
+    if (!updated.projectId && !updated.boardId && !updated.userId) {
+      throw new Error(
+        "Set allowUnscoped to true to remove the last scope and receive instance-wide events",
+      );
+    }
+  }
   const response = await plankaRequest(`/api/webhooks/${id}`, { method: "PATCH", body: options });
   return z.object({ item: webhook }).parse(response).item;
 }

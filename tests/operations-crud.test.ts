@@ -168,18 +168,44 @@ describe("operation CRUD wrappers", () => {
     });
   });
 
+  test.each([50, 51])("getComments returns all %i comments in order", async (count) => {
+    const items = Array.from({ length: count }, (_, index) => ({
+      ...comment,
+      id: String(100 - index),
+    }));
+    plankaRequest
+      .mockResolvedValueOnce({ items: items.slice(0, 50) })
+      .mockResolvedValueOnce({ items: items.slice(50) });
+
+    await expect(comments.getComments(card.id)).resolves.toEqual(items);
+    expect(plankaRequest).toHaveBeenNthCalledWith(2, "/api/cards/card-1/comments?beforeId=51");
+    expect(plankaRequest).toHaveBeenCalledTimes(2);
+  });
+
+  test("getComments rejects a repeated page instead of returning partial results", async () => {
+    const items = Array.from({ length: 50 }, (_, index) => ({
+      ...comment,
+      id: String(100 - index),
+    }));
+    plankaRequest.mockResolvedValue({ items });
+    await expect(comments.getComments(card.id)).rejects.toThrow("repeated the same comment page");
+    expect(plankaRequest).toHaveBeenCalledTimes(2);
+  });
+
   test("description mentions resolve board members and preserve other text", async () => {
-    const description = "Ask @SAM, @other or email sam@example.test. @[sam](user-1)";
-    const expected = "Ask @[sam](user-1), @other or email sam@example.test. @[sam](user-1)";
+    const description = "Ask @SAM. @sam.smith. @other or email sam@example.test. @[sam](user-1)";
+    const expected =
+      "Ask @[sam](user-1). @[sam.smith](user-3). @other or email sam@example.test. @[sam](user-1)";
     plankaRequest
       .mockResolvedValueOnce({ item: list })
       .mockResolvedValueOnce({
         item: board,
         included: {
-          boardMemberships: [boardMembership],
+          boardMemberships: [boardMembership, { userId: "user-3" }],
           users: [
             { id: "user-1", username: "sam" },
             { id: "user-2", username: "other" },
+            { id: "user-3", username: "sam.smith" },
           ],
         },
       })
@@ -237,6 +263,38 @@ describe("operation CRUD wrappers", () => {
     expect(plankaRequest).toHaveBeenNthCalledWith(3, "/api/webhooks", {
       method: "POST",
       body: options,
+    });
+  });
+
+  test("removing the last webhook scope requires explicit opt-in", async () => {
+    const hook = { id: "hook-1", boardId: board.id };
+    const options = { boardId: null };
+    const bootstrap = { item: { version: "2.3.1" } };
+    plankaRequest
+      .mockResolvedValueOnce(bootstrap)
+      .mockResolvedValueOnce({ items: [hook] })
+      .mockResolvedValueOnce(bootstrap)
+      .mockResolvedValueOnce({ item: { ...hook, ...options } });
+
+    await expect(webhooks.updateWebhook(hook.id, options)).rejects.toThrow("allowUnscoped");
+    expect(plankaRequest).toHaveBeenCalledTimes(2);
+    await expect(webhooks.updateWebhook(hook.id, options, true)).resolves.toMatchObject(options);
+    expect(plankaRequest).toHaveBeenNthCalledWith(4, "/api/webhooks/hook-1", {
+      method: "PATCH",
+      body: options,
+    });
+  });
+
+  test("a webhook can lose one scope while retaining another", async () => {
+    const hook = { id: "hook-1", boardId: board.id, projectId: project.id };
+    plankaRequest
+      .mockResolvedValueOnce({ item: { version: "2.3.1" } })
+      .mockResolvedValueOnce({ items: [hook] })
+      .mockResolvedValueOnce({ item: { ...hook, boardId: null } });
+
+    await expect(webhooks.updateWebhook(hook.id, { boardId: null })).resolves.toEqual({
+      ...hook,
+      boardId: null,
     });
   });
 
