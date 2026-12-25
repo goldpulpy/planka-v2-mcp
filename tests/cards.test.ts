@@ -93,6 +93,41 @@ describe("card operations", () => {
     });
   });
 
+  test("reads past 50 cards using the last card's ID and list change time", async () => {
+    const listChangedAt = "2026-07-04T12:00:00.000Z";
+    const firstPage = Array.from({ length: 50 }, (_, index) => ({
+      ...card,
+      id: `card-${index + 1}`,
+      listChangedAt,
+    }));
+    const lastCard = { ...card, id: "card-51" };
+    plankaRequest
+      .mockResolvedValueOnce({ items: firstPage })
+      .mockResolvedValueOnce({ items: [lastCard] });
+
+    const result = await cards.getCards("list-1");
+
+    expect(result).toHaveLength(51);
+    expect(result[0]).toEqual(card);
+    expect(result[50]).toEqual(lastCard);
+    expect(plankaRequest).toHaveBeenCalledTimes(2);
+    expect(plankaRequest).toHaveBeenLastCalledWith(
+      "/api/lists/list-1/cards?before%5Bid%5D=card-50&before%5BlistChangedAt%5D=2026-07-04T12%3A00%3A00.000Z",
+    );
+  });
+
+  test("rejects a repeated page instead of returning duplicates", async () => {
+    const items = Array.from({ length: 50 }, (_, index) => ({
+      ...card,
+      id: `card-${index + 1}`,
+      listChangedAt: "2026-07-04T12:00:00.000Z",
+    }));
+    plankaRequest.mockResolvedValue({ items });
+
+    await expect(cards.getCards("list-1")).rejects.toThrow("repeated the same card page");
+    expect(plankaRequest).toHaveBeenCalledTimes(2);
+  });
+
   test("distinguishes an empty list from a failed lookup", async () => {
     plankaRequest.mockResolvedValueOnce({ items: [] }).mockRejectedValueOnce(new Error("offline"));
 

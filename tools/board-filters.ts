@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PlankaCardSchema, PlankaListSchema } from "../common/types.js";
 import { plankaRequest } from "../common/utils.js";
+import { cardPages } from "../operations/cards.js";
 
 const ids = z.array(z.string().min(1)).optional();
 export const BoardFilterSchema = z.object({
@@ -59,23 +60,12 @@ function filterCards(data: CardData, filter: BoardFilter) {
 
 // Archive and trash are omitted from board responses. Page only explicitly requested lists.
 async function getEndlessCards(listId: string, filter: BoardFilter) {
-  const page = z.object({
-    items: z.array(PlankaCardSchema.extend({ listChangedAt: z.string() })),
-    included: cardData.omit({ cards: true }),
-  });
+  const relations = cardData.omit({ cards: true });
   const result: CardData["cards"] = [];
-  const query = new URLSearchParams();
-  while (true) {
-    const path = `/api/lists/${listId}/cards`;
-    const response = await plankaRequest(query.size ? `${path}?${query}` : path);
-    const { items, included } = page.parse(response);
-    result.push(...filterCards({ ...included, cards: items }, filter));
-    const last = items.at(-1);
-    if (!last || items.length < 50) return result;
-    if (query.get("before[id]") === last.id) throw new Error("Planka repeated the same card page");
-    query.set("before[id]", last.id);
-    query.set("before[listChangedAt]", last.listChangedAt);
+  for await (const { cards, included } of cardPages(listId)) {
+    result.push(...filterCards({ ...relations.parse(included), cards }, filter));
   }
+  return result;
 }
 
 export async function filterBoardCards(boardId: string, filter: BoardFilter) {

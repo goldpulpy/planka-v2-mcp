@@ -113,8 +113,8 @@ export type GetCardStopwatchOptions = z.infer<typeof GetCardStopwatchSchema>;
 export type ResetCardStopwatchOptions = z.infer<typeof ResetCardStopwatchSchema>;
 
 // Response schemas
-const CardsResponseSchema = z.object({
-  items: z.array(PlankaCardSchema),
+const CardPageSchema = z.object({
+  items: z.array(PlankaCardSchema.extend({ listChangedAt: z.string().nullish() })),
   included: z.record(z.string(), z.any()).optional(),
 });
 
@@ -154,6 +154,29 @@ export async function createCard(options: CreateCardOptions) {
   }
 }
 
+export async function* cardPages(listId: string) {
+  const path = `/api/lists/${listId}/cards`;
+  const query = new URLSearchParams();
+  while (true) {
+    const response = await plankaRequest(query.size ? `${path}?${query}` : path);
+    const { items, included } = CardPageSchema.parse(response);
+    const last = items.at(-1);
+    if (!last) return;
+    if (query.get("before[id]") === last.id) {
+      throw new Error("Planka repeated the same card page");
+    }
+
+    // Keep the pagination timestamp out of the public card data.
+    const cards = items.map(({ listChangedAt: _, ...card }) => card);
+    yield { cards, included };
+
+    if (items.length < 50) return;
+    if (!last.listChangedAt) throw new Error("Missing listChangedAt for card pagination");
+    query.set("before[id]", last.id);
+    query.set("before[listChangedAt]", last.listChangedAt);
+  }
+}
+
 /**
  * Retrieves all cards for a specific list
  *
@@ -162,9 +185,11 @@ export async function createCard(options: CreateCardOptions) {
  */
 export async function getCards(listId: string) {
   try {
-    const response = await plankaRequest(`/api/lists/${listId}/cards`);
-    const parsedResponse = CardsResponseSchema.parse(response);
-    return parsedResponse.items;
+    const cards = [];
+    for await (const page of cardPages(listId)) {
+      cards.push(...page.cards);
+    }
+    return cards;
   } catch (error) {
     throw new Error(`Failed to get cards for list ${listId}: ${error}`, { cause: error });
   }
