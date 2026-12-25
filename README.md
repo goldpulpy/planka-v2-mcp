@@ -170,6 +170,21 @@ URL, and timestamps. It does not download or return attachment contents.
 
 ## Quick Start
 
+### Set up with an AI agent
+
+Paste this prompt into the AI app you want to connect to Planka, such as Claude,
+Cursor, or Codex. Your assistant will guide you through setup.
+
+```text
+Help me connect this app to Planka so I can ask about my boards.
+Follow https://raw.githubusercontent.com/goldpulpy/planka-v2-mcp/main/AGENT-SETUP.md
+Ask me for the address I use to open Planka if you need it.
+Choose a connection method for me unless I specify one.
+Show me where to enter any secrets privately. Test the setup by listing my projects.
+```
+
+[Setup instructions for AI agents](./AGENT-SETUP.md)
+
 ### Start Planka and MCP with Docker Compose
 
 For a local setup, download [docker-compose.yml](https://raw.githubusercontent.com/goldpulpy/planka-v2-mcp/main/docker-compose.yml) into an empty directory. Docker Compose v2 requires `MCP_AUTH_TOKEN` to start the stack. Generate a token once with `openssl rand -hex 32` and save it in a `.env` file beside the Compose file, replacing the placeholder below with your token.
@@ -225,7 +240,7 @@ When Planka requests terms acceptance, the server fetches the current terms and 
 
 ### Configure Your MCP Client
 
-Use stdio when your agent launches the server locally. For a shared server, see [HTTP and SSE](#http-and-sse). See [Client Configuration Examples](#client-configuration-examples) for stdio setup.
+Use stdio when your agent launches the server locally. For a separately running server, use SSE at `/sse` or Streamable HTTP at `/mcp`, depending on client support. See [HTTP and SSE](#http-and-sse) for network connections and [Client Configuration Examples](#client-configuration-examples) for stdio.
 
 The core config block is always:
 

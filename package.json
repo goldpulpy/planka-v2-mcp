@@ -20,6 +20,7 @@
   "files": [
     "dist",
     "README.md",
+    "AGENT-SETUP.md",
     "LICENSE"
   ],
   "scripts": {
