@@ -114,12 +114,12 @@ export type ResetCardStopwatchOptions = z.infer<typeof ResetCardStopwatchSchema>
 // Response schemas
 const CardsResponseSchema = z.object({
   items: z.array(PlankaCardSchema),
-  included: z.record(z.any()).optional(),
+  included: z.record(z.string(), z.any()).optional(),
 });
 
 const CardResponseSchema = z.object({
   item: PlankaCardSchema,
-  included: z.record(z.any()).optional(),
+  included: z.record(z.string(), z.any()).optional(),
 });
 
 // Function implementations

@@ -57,12 +57,12 @@ export type UpdateTaskListOptions = z.infer<typeof UpdateTaskListSchema>;
 // Response schemas
 const _TaskListsResponseSchema = z.object({
   items: z.array(PlankaTaskListSchema),
-  included: z.record(z.any()).optional(),
+  included: z.record(z.string(), z.any()).optional(),
 });
 
 const TaskListResponseSchema = z.object({
   item: PlankaTaskListSchema,
-  included: z.record(z.any()).optional(),
+  included: z.record(z.string(), z.any()).optional(),
 });
 
 // Function implementations

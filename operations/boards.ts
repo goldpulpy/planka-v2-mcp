@@ -81,12 +81,12 @@ export type UpdateBoardOptions = z.infer<typeof UpdateBoardSchema>;
 // Response schemas
 const _BoardsResponseSchema = z.object({
   items: z.array(PlankaBoardSchema),
-  included: z.record(z.any()).optional(),
+  included: z.record(z.string(), z.any()).optional(),
 });
 
 const BoardResponseSchema = z.object({
   item: PlankaBoardSchema,
-  included: z.record(z.any()).optional(),
+  included: z.record(z.string(), z.any()).optional(),
 });
 
 // Function implementations

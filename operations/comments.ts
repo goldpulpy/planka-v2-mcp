@@ -63,12 +63,12 @@ export type UpdateCommentOptions = z.infer<typeof UpdateCommentSchema>;
 // Response schemas
 const CommentsResponseSchema = z.object({
   items: z.array(PlankaCommentSchema),
-  included: z.record(z.any()).optional(),
+  included: z.record(z.string(), z.any()).optional(),
 });
 
 const CommentResponseSchema = z.object({
   item: PlankaCommentSchema,
-  included: z.record(z.any()).optional(),
+  included: z.record(z.string(), z.any()).optional(),
 });
 
 // Function implementations

@@ -136,12 +136,12 @@ export type RemoveLabelFromCardOptions = z.infer<typeof RemoveLabelFromCardSchem
 // Response schemas
 const _LabelsResponseSchema = z.object({
   items: z.array(PlankaLabelSchema),
-  included: z.record(z.any()).optional(),
+  included: z.record(z.string(), z.any()).optional(),
 });
 
 const LabelResponseSchema = z.object({
   item: PlankaLabelSchema,
-  included: z.record(z.any()).optional(),
+  included: z.record(z.string(), z.any()).optional(),
 });
 
 // Function implementations

@@ -93,12 +93,12 @@ export type UpdateTaskOptions = z.infer<typeof UpdateTaskSchema>;
 // Response schemas
 const _TasksResponseSchema = z.object({
   items: z.array(PlankaTaskSchema),
-  included: z.record(z.any()).optional(),
+  included: z.record(z.string(), z.any()).optional(),
 });
 
 const TaskResponseSchema = z.object({
   item: PlankaTaskSchema,
-  included: z.record(z.any()).optional(),
+  included: z.record(z.string(), z.any()).optional(),
 });
 
 // Function implementations
