@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, jest, test } from "@jest/globals";
 import {
+  board,
   boardMembership,
+  card,
   cardMembership,
   comment,
   label,
@@ -23,6 +25,9 @@ const lists = await import("../operations/lists.js");
 const labels = await import("../operations/labels.js");
 const comments = await import("../operations/comments.js");
 const users = await import("../operations/users.js");
+const webhooks = await import("../operations/webhooks.js");
+const filters = await import("../tools/board-filters.js");
+const cards = await import("../operations/cards.js");
 const cardMemberships = await import("../operations/cardMemberships.js");
 const taskLists = await import("../operations/taskLists.js");
 const boardMemberships = await import("../operations/boardMemberships.js");
@@ -161,6 +166,112 @@ describe("operation CRUD wrappers", () => {
       method: "POST",
       body: { text: "Looks good" },
     });
+  });
+
+  test("description mentions resolve board members and preserve other text", async () => {
+    const description = "Ask @SAM, @other or email sam@example.test. @[sam](user-1)";
+    const expected = "Ask @[sam](user-1), @other or email sam@example.test. @[sam](user-1)";
+    plankaRequest
+      .mockResolvedValueOnce({ item: list })
+      .mockResolvedValueOnce({
+        item: board,
+        included: {
+          boardMemberships: [boardMembership],
+          users: [
+            { id: "user-1", username: "sam" },
+            { id: "user-2", username: "other" },
+          ],
+        },
+      })
+      .mockResolvedValueOnce({ item: { ...card, description: expected } });
+
+    await cards.createCard({ listId: list.id, name: card.name, type: "project", description });
+    expect(plankaRequest).toHaveBeenNthCalledWith(3, "/api/lists/list-1/cards", {
+      method: "POST",
+      body: expect.objectContaining({ description: expected }),
+    });
+  });
+
+  test("replies find the author on an older page and post a mention on the same card", async () => {
+    plankaRequest
+      .mockResolvedValueOnce({ items: [{ ...comment, id: "newer" }] })
+      .mockResolvedValueOnce({
+        items: [{ ...comment, userId: "user-1" }],
+        included: { users: [{ id: "user-1", username: "sam" }] },
+      })
+      .mockResolvedValueOnce({ item: comment });
+
+    await comments.createComment({ cardId: card.id, replyToId: comment.id, text: "Thanks" });
+    expect(plankaRequest).toHaveBeenNthCalledWith(2, "/api/cards/card-1/comments?beforeId=newer");
+    expect(plankaRequest).toHaveBeenNthCalledWith(3, "/api/cards/card-1/comments", {
+      method: "POST",
+      body: { text: "@[sam](user-1) Thanks" },
+    });
+  });
+
+  test("a reply to an author without a username fails before posting", async () => {
+    plankaRequest.mockResolvedValueOnce({
+      items: [{ ...comment, userId: "user-1" }],
+      included: { users: [{ id: "user-1", username: null }] },
+    });
+    await expect(
+      comments.createComment({
+        cardId: card.id,
+        replyToId: comment.id,
+        text: "Thanks",
+      }),
+    ).rejects.toThrow("no username");
+    expect(plankaRequest).toHaveBeenCalledTimes(1);
+  });
+
+  test("scoped webhooks reject older servers and omit returned access tokens", async () => {
+    const options = { name: "Updates", url: "https://example.test/hook", projectId: project.id };
+    plankaRequest
+      .mockResolvedValueOnce({ item: { version: "2.2.1" } })
+      .mockResolvedValueOnce({ item: { version: "2.3.1" } })
+      .mockResolvedValueOnce({ item: { ...options, id: "hook-1", accessToken: "secret" } });
+
+    await expect(webhooks.createWebhook(options)).rejects.toThrow("require Planka 2.3");
+    expect(plankaRequest).toHaveBeenCalledTimes(1);
+    await expect(webhooks.createWebhook(options)).resolves.toEqual({ ...options, id: "hook-1" });
+    expect(plankaRequest).toHaveBeenNthCalledWith(3, "/api/webhooks", {
+      method: "POST",
+      body: options,
+    });
+  });
+
+  test("board filters combine list, membership, task assignee and label criteria", async () => {
+    plankaRequest.mockResolvedValue({
+      included: {
+        lists: [
+          list,
+          { id: "list-2", type: "closed" },
+          { id: "archive", type: "archive", name: null },
+        ],
+        cards: [
+          card,
+          { ...card, id: "assigned" },
+          { ...card, id: "blocked" },
+          { ...card, id: "elsewhere", listId: "list-2" },
+        ],
+        cardMemberships: [{ cardId: "assigned", userId: "user-1" }],
+        cardLabels: [{ cardId: "blocked", labelId: "red" }],
+        taskLists: [taskList],
+        tasks: [{ taskListId: taskList.id, assigneeUserId: "user-1" }],
+      },
+    });
+    await expect(filters.filterBoardCards(board.id, { userIds: ["user-1"] })).resolves.toEqual([
+      card,
+      { ...card, id: "assigned" },
+    ]);
+    const filter = { listIds: [list.id], noMember: true, excludedLabelIds: ["red"] };
+    filters.saveFilter(board.id, "Open", filter);
+    expect(filters.getSavedFilters("other-board")).toEqual([]);
+    await expect(
+      filters.filterBoardCards(board.id, filters.getSavedFilter(board.id, "Open")),
+    ).resolves.toEqual([card]);
+    filters.deleteFilter(board.id, "Open");
+    expect(filters.getSavedFilters(board.id)).toEqual([]);
   });
 
   test("user operations return parsed users with pagination defaults", async () => {

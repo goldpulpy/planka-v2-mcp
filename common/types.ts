@@ -29,6 +29,7 @@ export const PlankaBoardSchema = z.object({
   position: z.number(),
   defaultView: z.enum(["kanban", "grid", "list"]).optional(),
   defaultCardType: z.enum(["project", "story"]).optional(),
+  showCardCounter: z.boolean().optional(),
   expandTaskListsByDefault: z.boolean().optional(),
   createdAt: z.string().nullable(),
   updatedAt: z.string().nullable(),

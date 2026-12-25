@@ -9,6 +9,7 @@
 import { z } from "zod";
 import { PlankaCommentSchema } from "../common/types.js";
 import { plankaRequest } from "../common/utils.js";
+import { resolveMentions } from "./mentions.js";
 
 // Schema definitions
 /**
@@ -19,6 +20,7 @@ import { plankaRequest } from "../common/utils.js";
 export const CreateCommentSchema = z.object({
   cardId: z.string().describe("Card ID"),
   text: z.string().describe("Comment text"),
+  replyToId: z.string().optional().describe("Comment to reply to on the same card"),
 });
 
 /**
@@ -45,6 +47,7 @@ export const GetCommentSchema = z.object({
  */
 export const UpdateCommentSchema = z.object({
   id: z.string().describe("Comment ID"),
+  cardId: z.string().optional().describe("Card ID for resolving mentions"),
   text: z.string().describe("Comment text"),
 });
 
@@ -63,7 +66,11 @@ export type UpdateCommentOptions = z.infer<typeof UpdateCommentSchema>;
 // Response schemas
 const CommentsResponseSchema = z.object({
   items: z.array(PlankaCommentSchema),
-  included: z.record(z.string(), z.any()).optional(),
+  included: z
+    .object({
+      users: z.array(z.object({ id: z.string(), username: z.string().nullish() })).optional(),
+    })
+    .optional(),
 });
 
 const CommentResponseSchema = z.object({
@@ -80,10 +87,18 @@ const CommentResponseSchema = z.object({
  */
 export async function createComment(options: CreateCommentOptions) {
   try {
+    let text = await resolveMentions(options.text, "cards", options.cardId);
+    if (options.replyToId) {
+      const { comment, author } = await findComment(options.cardId, options.replyToId);
+      if (!author?.username)
+        throw new Error("Cannot reply to a comment whose author has no username");
+      const mention = `@[${author.username}](${comment.userId})`;
+      if (!text.startsWith(mention)) text = `${mention} ${text}`;
+    }
     const response = await plankaRequest(`/api/cards/${options.cardId}/comments`, {
       method: "POST",
       body: {
-        text: options.text,
+        text,
       },
     });
     const parsedResponse = CommentResponseSchema.parse(response);
@@ -123,18 +138,27 @@ export async function getComments(cardId: string) {
  * @returns {Promise<object>} The requested comment
  */
 export async function getComment(cardId: string, id: string) {
-  try {
-    const response = await plankaRequest(`/api/cards/${cardId}/comments`);
-    const parsedResponse = CommentsResponseSchema.parse(response);
-    const comment = parsedResponse.items.find((c: any) => c.id === id);
-    if (!comment) {
-      throw new Error(`Comment ${id} not found on card ${cardId}`);
-    }
-    return comment;
-  } catch (error) {
-    throw new Error(
-      `Failed to get comment: ${error instanceof Error ? error.message : String(error)}`,
+  const { comment } = await findComment(cardId, id);
+  return comment;
+}
+
+async function findComment(cardId: string, id: string) {
+  let beforeId: string | undefined;
+  while (true) {
+    const path = `/api/cards/${cardId}/comments`;
+    const response = await plankaRequest(
+      beforeId ? `${path}?beforeId=${encodeURIComponent(beforeId)}` : path,
     );
+    const { items, included } = CommentsResponseSchema.parse(response);
+    const comment = items.find((item) => item.id === id);
+    if (comment) {
+      const author = included?.users?.find((user) => user.id === comment.userId);
+      return { comment, author };
+    }
+    const lastId = items.at(-1)?.id;
+    if (!lastId || beforeId === lastId)
+      throw new Error(`Comment ${id} not found on card ${cardId}`);
+    beforeId = lastId;
   }
 }
 
@@ -150,11 +174,14 @@ export async function updateComment(
   options: Partial<Omit<UpdateCommentOptions, "id">>,
 ) {
   try {
+    let text = options.text;
+    if (text && options.cardId && text.includes("@")) {
+      await getComment(options.cardId, id);
+      text = await resolveMentions(text, "cards", options.cardId);
+    }
     const response = await plankaRequest(`/api/comments/${id}`, {
       method: "PATCH",
-      body: {
-        text: options.text,
-      },
+      body: { text },
     });
     const parsedResponse = CommentResponseSchema.parse(response);
     return parsedResponse.item;

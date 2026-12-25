@@ -9,6 +9,7 @@
 import { z } from "zod";
 import { PlankaCardSchema } from "../common/types.js";
 import { plankaRequest } from "../common/utils.js";
+import { resolveMentions } from "./mentions.js";
 
 // Schema definitions
 /**
@@ -137,7 +138,9 @@ export async function createCard(options: CreateCardOptions) {
       body: {
         name: options.name,
         type: options.type,
-        description: options.description,
+        description: options.description
+          ? await resolveMentions(options.description, "lists", options.listId)
+          : options.description,
         position: options.position ?? 65535,
         dueDate: options.dueDate,
       },
@@ -207,6 +210,9 @@ export async function getCardWithIncluded(id: string) {
 export async function updateCard(id: string, options: Partial<Omit<UpdateCardOptions, "id">>) {
   try {
     const body: Record<string, unknown> = { ...options };
+    if (options.description) {
+      body.description = await resolveMentions(options.description, "cards", id);
+    }
     if (body.isCompleted !== undefined && body.isDueCompleted === undefined) {
       body.isDueCompleted = body.isCompleted;
     }

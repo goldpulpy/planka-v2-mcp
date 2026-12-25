@@ -148,6 +148,8 @@ Project setup completed successfully.
 | `task_manager`            | `get_all` · `create` · `batch_create` · `get_one` · `update` · `delete` · `complete_task`                                                                                                                             | Individual tasks, including bulk creation                |
 | `comment_manager`         | `get_all` · `create` · `get_one` · `update` · `delete`                                                                                                                                                                | Comments on a card                                       |
 | `membership_manager`      | `get_all` · `create` · `get_one` · `update` · `delete`                                                                                                                                                                | Board-level membership and roles (`editor` / `viewer`)   |
+| `board_filters`           | `filter` · `save` · `get_saved` · `delete` | Find cards across lists and reuse named filters |
+| `webhook_manager`         | `get_all` · `create` · `update` · `delete` | Admin-managed webhooks scoped to projects, boards or users |
 | `card_membership_manager` | `get_all` · `get_users` · `create` · `delete`                                                                                                                                                                         | Assign/remove card members by **ID, email, or username** |
 
 </details>
@@ -155,6 +157,14 @@ Project setup completed successfully.
 `card_manager` with `action: "get_details"` includes an `attachments` array with read-only
 metadata: attachment and card IDs, creator user ID, name, type, MIME type, size, download or link
 URL, and timestamps. It does not download or return attachment contents.
+
+### Planka 2.3 dashboard features
+
+- **Board filters** — Call `mcp_kanban_board_filters` with `action: "filter"` and `boardId`. Combine `listIds`, `noMember`, `userIds` (card members or task assignees), `labelIds`, `excludedLabelIds`, and `search`. The default covers active and closed lists. Include archive or trash IDs explicitly to search those lists.
+- **Named filters** — Use `save` with a `name`, `boardId`, and criteria. Use `filter` with the same name and board ID to run it. `get_saved` lists the board's filters and `delete` removes one by name. Filters last until the MCP process exits. Planka's browser saves its own filters locally.
+- **Replies and mentions** — Pass `replyToId` to `comment_manager` when creating a comment on the same card. Planka replies mention the original author, who needs a username. Use `@username` in comments and card descriptions to tag board members. Include `cardId` when editing a comment with mentions.
+- **Board settings** — Use `update_board` with `showCardCounter` to display card counts on list buttons and `defaultView` to select `kanban`, `grid`, or `list`. Use `card_manager` with `move`, the target `listId`, and `position` to reorder cards.
+- **Scoped webhooks** — Administrators can create a webhook with `name`, `url`, and at least one of `projectId`, `boardId`, or `userId`. The user scope matches the account performing the action. Multiple scopes must all match. To remove a scope, send `null` for that field in an update.
 
 ## Quick Start
 

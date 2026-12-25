@@ -55,7 +55,9 @@ export const UpdateBoardSchema = z.object({
   id: z.string().describe("Board ID"),
   name: z.string().optional().describe("Board name"),
   position: z.number().optional().describe("Board position"),
+  defaultView: PlankaBoardSchema.shape.defaultView,
   defaultCardType: z.enum(["project", "story"]).optional().describe("Default card type"),
+  showCardCounter: z.boolean().optional().describe("Display card totals on list buttons"),
   expandTaskListsByDefault: z.boolean().optional().describe("Expand task lists by default"),
 });
 
