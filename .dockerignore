@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!tsconfig.json
+!index.ts
+!http.ts
+!common/
+!operations/
+!tools/
+**/.env*

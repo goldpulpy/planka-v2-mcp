@@ -2,20 +2,9 @@ mcp-server:
   - changed-files:
       - any-glob-to-any-file:
           - "index.ts"
-
-tools:
-  - changed-files:
-      - any-glob-to-any-file:
+          - "http.ts"
           - "tools/**"
-
-operations:
-  - changed-files:
-      - any-glob-to-any-file:
           - "operations/**"
-
-shared:
-  - changed-files:
-      - any-glob-to-any-file:
           - "common/**"
 
 authentication:
@@ -23,53 +12,29 @@ authentication:
       - any-glob-to-any-file:
           - "common/setup.ts"
           - "common/utils.ts"
-          - ".env.example"
-
-webhooks:
-  - changed-files:
-      - any-glob-to-any-file:
-          - "operations/webhooks.ts"
-          - "tests/webhooks.test.ts"
-
-board-filters:
-  - changed-files:
-      - any-glob-to-any-file:
-          - "tools/board-filters.ts"
-          - "tests/board-filters.test.ts"
 
 tests:
   - changed-files:
-      - any-glob-to-any-file:
+      - all-globs-to-all-files:
           - "tests/**"
-
-integration-tests:
-  - changed-files:
-      - any-glob-to-any-file:
-          - "tests/integration.test.ts"
-
-e2e:
-  - changed-files:
-      - any-glob-to-any-file:
-          - "tests/test-mcp.js"
 
 seed:
   - changed-files:
       - any-glob-to-any-file:
           - "scripts/seed*"
           - "tsconfig.seed.json"
-          - "tests/seed-cli.test.ts"
-          - "tests/boardSeed.test.ts"
 
 docker:
   - changed-files:
       - any-glob-to-any-file:
+          - "Dockerfile"
+          - ".dockerignore"
           - "dev/docker-compose.yml"
 
 documentation:
   - changed-files:
       - any-glob-to-any-file:
           - "README.md"
-          - "SECURITY.md"
           - "CONTRIBUTING.md"
           - "AGENTS.md"
           - "docs/**"
@@ -81,7 +46,7 @@ security:
 
 dependencies:
   - changed-files:
-      - any-glob-to-any-file:
+      - any-glob-to-all-files:
           - "**/package.json"
           - "**/package-lock.json"
           - "**/yarn.lock"
@@ -95,28 +60,9 @@ ci:
           - ".github/*.yml"
           - ".github/*.yaml"
 
-release:
-  - changed-files:
-      - any-glob-to-any-file:
-          - ".github/workflows/cd.yml"
-          - "common/version.ts"
-
-javascript:
-  - changed-files:
-      - any-glob-to-any-file:
-          - "**/*.js"
-
-typescript:
-  - changed-files:
-      - any-glob-to-any-file:
-          - "**/*.ts"
-          - "**/*.tsx"
-          - "**/tsconfig.json"
-          - "**/tsconfig.*.json"
-
 config:
   - changed-files:
-      - any-glob-to-any-file:
+      - any-glob-to-all-files:
           - "**/*.config.js"
           - "**/*.config.ts"
           - "**/*.setup.ts"
