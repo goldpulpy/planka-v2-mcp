@@ -7,6 +7,7 @@ describe("common utils", () => {
     jest.resetModules();
     process.env = { ...originalEnv };
     delete process.env.PLANKA_BASE_URL;
+    delete process.env.PLANKA_API_KEY;
     delete process.env.PLANKA_AGENT_EMAIL;
     delete process.env.PLANKA_AGENT_PASSWORD;
     jest.spyOn(console, "error").mockImplementation(() => {});
@@ -120,6 +121,91 @@ describe("common utils", () => {
         headers: expect.objectContaining({ Authorization: "Bearer token-1" }),
       }),
     );
+  });
+
+  test("API keys take precedence over passwords and skipAuth omits the key", async () => {
+    process.env.PLANKA_API_KEY = "test-key";
+    process.env.PLANKA_AGENT_EMAIL = "agent@example.test";
+    process.env.PLANKA_AGENT_PASSWORD = "secret";
+    const fetchMock = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ items: [] }))
+      .mockResolvedValueOnce(Response.json({ message: "Unauthorized" }, { status: 401 }));
+    global.fetch = fetchMock;
+
+    const { plankaRequest } = await import("../common/utils.js");
+    await plankaRequest("terms", { skipAuth: true });
+    await expect(plankaRequest("projects")).rejects.toThrow("Unauthorized");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).not.toHaveProperty("X-Api-Key");
+    expect(fetchMock.mock.calls[1]?.[1]?.headers).toHaveProperty("X-Api-Key", "test-key");
+    expect(fetchMock.mock.calls[1]?.[1]?.headers).not.toHaveProperty("Authorization");
+  });
+
+  test("concurrent first requests accept terms once and use the final token", async () => {
+    process.env.PLANKA_BASE_URL = "https://planka.example";
+    process.env.PLANKA_AGENT_EMAIL = "agent@example.test";
+    process.env.PLANKA_AGENT_PASSWORD = "secret";
+    const fetchMock = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({ step: "accept-terms", pendingToken: "pending" }, { status: 403 }),
+      )
+      .mockResolvedValueOnce(Response.json({ item: { signature: "current-signature" } }))
+      .mockResolvedValueOnce(Response.json({ item: "access-token" }))
+      .mockResolvedValueOnce(Response.json({ items: [] }))
+      .mockResolvedValueOnce(Response.json({ items: [] }));
+    global.fetch = fetchMock;
+
+    const { plankaRequest } = await import("../common/utils.js");
+    await Promise.all([plankaRequest("projects"), plankaRequest("users")]);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      "https://planka.example/api/terms",
+      expect.objectContaining({ method: "GET" }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      "https://planka.example/api/access-tokens/accept-terms",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ pendingToken: "pending", signature: "current-signature" }),
+      }),
+    );
+    for (const [, options] of fetchMock.mock.calls.slice(3)) {
+      expect(options?.headers).toHaveProperty("Authorization", "Bearer access-token");
+    }
+  });
+
+  test("a TOTP challenge after terms acceptance stops login and permits a fresh attempt", async () => {
+    process.env.PLANKA_AGENT_EMAIL = "agent@example.test";
+    process.env.PLANKA_AGENT_PASSWORD = "secret";
+    const fetchMock = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({ step: "accept-terms", pendingToken: "pending" }, { status: 403 }),
+      )
+      .mockResolvedValueOnce(Response.json({ item: { signature: "signature" } }))
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            step: "verify-totp",
+            pendingToken: "another-token",
+            message: "TOTP verification required",
+          },
+          { status: 403 },
+        ),
+      )
+      .mockResolvedValueOnce(Response.json({ item: "access-token" }))
+      .mockResolvedValueOnce(Response.json({ items: [] }));
+    global.fetch = fetchMock;
+
+    const { plankaRequest } = await import("../common/utils.js");
+    await expect(plankaRequest("projects")).rejects.toThrow("TOTP verification required");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await expect(plankaRequest("projects")).resolves.toEqual({ items: [] });
+    expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 
   test("plankaRequest wraps Planka errors without leaking the request URL", async () => {

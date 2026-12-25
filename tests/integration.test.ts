@@ -7,8 +7,7 @@
  * Note: These tests require a running Planka instance and valid credentials.
  * Set the following environment variables before running the tests:
  * - PLANKA_BASE_URL
- * - PLANKA_AGENT_EMAIL
- * - PLANKA_AGENT_PASSWORD
+ * - PLANKA_API_KEY or both PLANKA_AGENT_EMAIL and PLANKA_AGENT_PASSWORD
  */
 
 import { afterAll, describe, expect, jest, test } from "@jest/globals";

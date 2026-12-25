@@ -1,9 +1,9 @@
 import { getUserAgent } from "universal-user-agent";
-import { createPlankaError } from "./errors.js";
+import { z } from "zod";
+import { createPlankaError, PlankaError } from "./errors.js";
 import { VERSION } from "./version.js";
 
-// Global variables to store tokens
-let agentToken: string | null = null;
+let agentToken: Promise<string> | undefined;
 
 type RequestOptions = {
   method?: string;
@@ -40,57 +40,64 @@ async function authenticateAgent(): Promise<string> {
   const password = process.env.PLANKA_AGENT_PASSWORD;
 
   if (!email || !password) {
-    throw new Error(
-      "PLANKA_AGENT_EMAIL and PLANKA_AGENT_PASSWORD environment variables are required",
-    );
+    throw new Error("Set PLANKA_API_KEY or both PLANKA_AGENT_EMAIL and PLANKA_AGENT_PASSWORD");
   }
 
-  const baseUrl = process.env.PLANKA_BASE_URL || "http://localhost:3000";
-  // Normalize the base URL to not end with /api
-  const normalizedBaseUrl = baseUrl.endsWith("/api") ? baseUrl.slice(0, -4) : baseUrl;
-
-  const url = new URL("/api/access-tokens", normalizedBaseUrl).toString();
-
+  let result: unknown;
   try {
-    const response = await fetch(url, {
+    result = await request("/api/access-tokens", {
       method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        "User-Agent": USER_AGENT,
-      },
-      body: JSON.stringify({
-        emailOrUsername: email,
-        password: password,
-      }),
-      credentials: "include",
+      body: { emailOrUsername: email, password },
+      skipAuth: true,
     });
+  } catch (error) {
+    if (!(error instanceof PlankaError) || error.status !== 403) throw error;
 
-    const responseBody = await parseResponseBody(response);
+    const challenge = z
+      .object({
+        step: z.literal("accept-terms"),
+        pendingToken: z.string().min(1),
+      })
+      .safeParse(error.response);
+    if (!challenge.success) throw error;
 
-    if (!response.ok) {
-      throw createPlankaError(response.status, responseBody);
-    }
+    const terms = await request("/api/terms", { skipAuth: true });
+    const signature = z
+      .object({ item: z.object({ signature: z.string().min(1) }) })
+      .safeParse(terms);
+    if (!signature.success) throw new Error("Missing Planka terms signature");
 
-    // The token is directly in the item field
-    const { item } = responseBody as { item: string };
-    agentToken = item;
-    return item;
-  } catch (error: unknown) {
-    // Rethrow with more context
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    throw new Error(`Failed to authenticate agent with Planka: ${errorMessage}`);
+    result = await request("/api/access-tokens/accept-terms", {
+      method: "POST",
+      body: { pendingToken: challenge.data.pendingToken, signature: signature.data.item.signature },
+      skipAuth: true,
+    });
   }
+
+  const token = z.object({ item: z.string().min(1) }).safeParse(result);
+  if (!token.success) throw new Error("Missing Planka access token");
+  return token.data.item;
 }
 
-async function getAuthToken(): Promise<string> {
-  if (agentToken) {
-    return agentToken;
-  }
-  return authenticateAgent();
+function getAuthToken(): Promise<string> {
+  // Share the login and single-use terms challenge across concurrent requests.
+  agentToken ??= authenticateAgent().catch((error: unknown) => {
+    agentToken = undefined;
+    throw error;
+  });
+  return agentToken;
 }
 
 export async function plankaRequest(path: string, options: RequestOptions = {}): Promise<unknown> {
+  try {
+    return await request(path, options);
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    throw new Error(`Failed to make Planka request: ${errorMessage}`);
+  }
+}
+
+async function request(path: string, options: RequestOptions): Promise<unknown> {
   const baseUrl = process.env.PLANKA_BASE_URL || "http://localhost:3000";
 
   // Normalize the base URL to not end with /api
@@ -123,14 +130,12 @@ export async function plankaRequest(path: string, options: RequestOptions = {}):
     delete headers["Content-Type"];
   }
 
-  // Add authentication token if not skipped
+  const apiKey = options.skipAuth ? undefined : process.env.PLANKA_API_KEY?.trim();
   if (!options.skipAuth) {
-    try {
-      const token = await getAuthToken();
-      headers.Authorization = `Bearer ${token}`;
-    } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      throw new Error(`Failed to get authentication token: ${errorMessage}`);
+    if (apiKey) {
+      headers["X-Api-Key"] = apiKey;
+    } else {
+      headers.Authorization = `Bearer ${await getAuthToken()}`;
     }
   }
 
@@ -141,31 +146,27 @@ export async function plankaRequest(path: string, options: RequestOptions = {}):
     process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
   }
 
-  try {
-    const response = await fetch(url, {
-      method: options.method || "GET",
-      headers,
-      body:
-        options.body instanceof FormData
-          ? options.body
-          : options.body
-            ? JSON.stringify(options.body)
-            : null,
-      credentials: "include", // Include cookies for Planka authentication
-    });
+  const response = await fetch(url, {
+    method: options.method || "GET",
+    headers,
+    body:
+      options.body instanceof FormData
+        ? options.body
+        : options.body
+          ? JSON.stringify(options.body)
+          : null,
+    credentials: "include",
+    // Fetch can forward custom headers across origins on redirects.
+    redirect: apiKey ? "error" : "follow",
+  });
 
-    const responseBody = await parseResponseBody(response);
+  const responseBody = await parseResponseBody(response);
 
-    if (!response.ok) {
-      throw createPlankaError(response.status, responseBody);
-    }
-
-    return responseBody;
-  } catch (error: unknown) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    // Security: Do not leak the full URL in logs/errors as it might contain sensitive path IDs or be used for SSRF analysis
-    throw new Error(`Failed to make Planka request: ${errorMessage}`);
+  if (!response.ok) {
+    throw createPlankaError(response.status, responseBody);
   }
+
+  return responseBody;
 }
 
 export function validateProjectName(name: string): string {

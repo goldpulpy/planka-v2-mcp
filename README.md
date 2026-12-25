@@ -64,6 +64,7 @@ This MCP server exposes the Planka v2 API through the Model Context Protocol (MC
 | 2.0.0-rc.2     | ✅ Tested           |
 | 2.1.1          | ✅ Tested           |
 | 2.2.1          | ✅ Tested           |
+| 2.3.1          | ✅ Tested           |
 | Newer 2.x      | ⚠️ Expected to work |
 
 ## Features
@@ -163,10 +164,12 @@ URL, and timestamps. It does not download or return attachment contents.
 - A dedicated Planka user account for your AI agent
 - Node.js 18+ (if running locally)
 
-> [!IMPORTANT]
-> After creating the MCP account, log in to the Planka web interface with that account
-> and accept the terms of service before configuring or starting the MCP server. This is
-> required for every new account.
+### Authentication
+
+Set `PLANKA_BASE_URL` and choose one authentication method.
+
+- **API key (tested on Planka 2.3.1)**. In Planka Administration, open Users, edit the agent account, and create a key in the API Key tab. Copy it when displayed. Set `PLANKA_API_KEY` in the client's environment in place of the email and password shown below. The key takes precedence when both methods are configured.
+- **Email and password**. Set `PLANKA_AGENT_EMAIL` and `PLANKA_AGENT_PASSWORD`. When Planka requests terms acceptance, the server fetches the current terms and accepts them on behalf of the agent account. This includes first login and updated terms. Use this method only if you authorize that acceptance. For accounts requiring interactive two-factor verification, use an API key.
 
 ### Configure Your MCP Client
 
@@ -354,7 +357,7 @@ The server is a standard stdio MCP server - any client that supports the `comman
 npx -y @goldpulpy/planka-v2-mcp@latest
 ```
 
-with the four `PLANKA_*` environment variables set as shown above.
+with the URL and authentication variables set as shown above.
 
 </details>
 
@@ -363,8 +366,9 @@ with the four `PLANKA_*` environment variables set as shown above.
 | Variable                | Required | Default | Description                                          |
 | ----------------------- | :------: | :-----: | ---------------------------------------------------- |
 | `PLANKA_BASE_URL`       |    ✅    |    -    | Full URL of your Planka instance                     |
-| `PLANKA_AGENT_EMAIL`    |    ✅    |    -    | Login email for the dedicated agent user             |
-| `PLANKA_AGENT_PASSWORD` |    ✅    |    -    | Password for the agent user                          |
+| `PLANKA_API_KEY`        | Optional |    -    | API key for the agent account                         |
+| `PLANKA_AGENT_EMAIL`    | Without key |    -    | Login email for the dedicated agent user             |
+| `PLANKA_AGENT_PASSWORD` | Without key |    -    | Password for the agent user                          |
 | `PLANKA_IGNORE_SSL`     |    ❌    | `false` | Skip SSL verification - self-signed/local certs only |
 
 ## Security
@@ -382,7 +386,7 @@ with the four `PLANKA_*` environment variables set as shown above.
 <br>
 
 - Confirm `PLANKA_BASE_URL` has no trailing slash and is reachable from the machine running the MCP server (not just your browser).
-- Check that the agent user can log in with those exact credentials through Planka's normal web UI and has accepted the terms of service.
+- Check that the API key is active or that the agent credentials are valid. If both are set, check the key first.
 
 </details>
 
@@ -423,17 +427,14 @@ npm run inspector
 
 The development instance requires Docker Compose and is available at
 `http://localhost:3000` (login: `admin@example.com` / `admin`). Update `.env` with
-that URL and login for local use. As with any newly created MCP account, sign in
-through the browser and accept the terms of service before using the account with the
-MCP server. Stop the instance while preserving its data with `npm run planka:down`,
+that URL and login for local use. Stop the instance while preserving its data with `npm run planka:down`,
 or stop it and delete its volumes with `npm run planka:clear`.
 
 ### Seed a Demo Board
 
 The development-only seed command creates a representative board for local testing and
 demonstrations. Install the project dependencies and configure `.env` with a reachable Planka v2
-instance and valid `PLANKA_BASE_URL`, `PLANKA_AGENT_EMAIL`, and `PLANKA_AGENT_PASSWORD` values
-before running it.
+instance, `PLANKA_BASE_URL`, and either an API key or agent email and password before running it.
 
 ```bash
 # Reuse or create the private "Demo Project", then create "Demo Board"

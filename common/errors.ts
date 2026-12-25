@@ -33,8 +33,8 @@ export class PlankaAuthenticationError extends PlankaError {
 }
 
 export class PlankaPermissionError extends PlankaError {
-  constructor(message = "Insufficient permissions") {
-    super(message, 403, { message });
+  constructor(message = "Insufficient permissions", response: unknown = { message }) {
+    super(message, 403, response);
     this.name = "PlankaPermissionError";
   }
 }
@@ -65,7 +65,7 @@ export function createPlankaError(status: number, response: any): PlankaError {
     case 401:
       return new PlankaAuthenticationError(response?.message);
     case 403:
-      return new PlankaPermissionError(response?.message);
+      return new PlankaPermissionError(response?.message, response);
     case 404:
       return new PlankaResourceNotFoundError(response?.message || "Resource");
     case 409:
