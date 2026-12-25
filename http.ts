@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual, webcrypto } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -10,6 +10,11 @@ function digest(value: string) {
 }
 
 export async function startHttpServer(createMcpServer: () => McpServer) {
+  // The SDK uses global crypto.randomUUID() for stream IDs. Node 18 may lack that global.
+  if (!globalThis.crypto) {
+    Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
+  }
+
   const host = process.env.MCP_HOST ?? "127.0.0.1";
   const port = Number(process.env.MCP_PORT ?? "3000");
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
