@@ -131,11 +131,13 @@ async function request(path: string, options: RequestOptions): Promise<unknown> 
   }
 
   const apiKey = options.skipAuth ? undefined : process.env.PLANKA_API_KEY?.trim();
+  let requestToken: Promise<string> | undefined;
   if (!options.skipAuth) {
     if (apiKey) {
       headers["X-Api-Key"] = apiKey;
     } else {
-      headers.Authorization = `Bearer ${await getAuthToken()}`;
+      requestToken = getAuthToken();
+      headers.Authorization = `Bearer ${await requestToken}`;
     }
   }
 
@@ -159,6 +161,11 @@ async function request(path: string, options: RequestOptions): Promise<unknown> 
     // Fetch can forward custom headers across origins on redirects.
     redirect: apiKey ? "error" : "follow",
   });
+
+  // A late 401 from an earlier login must not invalidate a newer token.
+  if (response.status === 401 && requestToken && agentToken === requestToken) {
+    agentToken = undefined;
+  }
 
   const responseBody = await parseResponseBody(response);
 

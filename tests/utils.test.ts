@@ -123,6 +123,56 @@ describe("common utils", () => {
     );
   });
 
+  test("a rejected write fails once and the next request logs in again", async () => {
+    process.env.PLANKA_AGENT_EMAIL = "agent@example.test";
+    process.env.PLANKA_AGENT_PASSWORD = "secret";
+    const fetchMock = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ item: "expired" }))
+      .mockResolvedValueOnce(Response.json({ message: "Unauthorized" }, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ item: "fresh" }))
+      .mockResolvedValueOnce(Response.json({ items: [] }));
+    global.fetch = fetchMock;
+
+    const { plankaRequest } = await import("../common/utils.js");
+    await expect(plankaRequest("projects", { method: "POST" })).rejects.toThrow("Unauthorized");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await expect(plankaRequest("projects")).resolves.toEqual({ items: [] });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock.mock.calls[2]?.[0]).toMatch(/\/api\/access-tokens$/);
+    expect(fetchMock.mock.calls[3]?.[1]?.headers).toHaveProperty("Authorization", "Bearer fresh");
+  });
+
+  test("a late 401 cannot discard a token shared by concurrent new requests", async () => {
+    process.env.PLANKA_AGENT_EMAIL = "agent@example.test";
+    process.env.PLANKA_AGENT_PASSWORD = "secret";
+    let finishLateRequest!: (response: Response) => void;
+    const lateResponse = new Promise<Response>((resolve) => {
+      finishLateRequest = resolve;
+    });
+    const fetchMock = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ item: "expired" }))
+      .mockReturnValueOnce(lateResponse)
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ item: "fresh" }))
+      .mockImplementation(async () => Response.json({ items: [] }));
+    global.fetch = fetchMock;
+
+    const { plankaRequest } = await import("../common/utils.js");
+    const lateRequest = expect(plankaRequest("users")).rejects.toThrow("Authentication failed");
+    await expect(plankaRequest("projects")).rejects.toThrow("Authentication failed");
+    await Promise.all([plankaRequest("users"), plankaRequest("projects")]);
+    finishLateRequest(new Response(null, { status: 401 }));
+    await lateRequest;
+    await plankaRequest("projects");
+
+    expect(fetchMock).toHaveBeenCalledTimes(7);
+    for (const [, options] of fetchMock.mock.calls.slice(4)) {
+      expect(options?.headers).toHaveProperty("Authorization", "Bearer fresh");
+    }
+  });
+
   test("API keys take precedence over passwords and skipAuth omits the key", async () => {
     process.env.PLANKA_API_KEY = "test-key";
     process.env.PLANKA_AGENT_EMAIL = "agent@example.test";
@@ -130,16 +180,19 @@ describe("common utils", () => {
     const fetchMock = jest
       .fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ items: [] }))
-      .mockResolvedValueOnce(Response.json({ message: "Unauthorized" }, { status: 401 }));
+      .mockImplementation(async () => Response.json({ message: "Unauthorized" }, { status: 401 }));
     global.fetch = fetchMock;
 
     const { plankaRequest } = await import("../common/utils.js");
     await plankaRequest("terms", { skipAuth: true });
     await expect(plankaRequest("projects")).rejects.toThrow("Unauthorized");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await expect(plankaRequest("users")).rejects.toThrow("Unauthorized");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls[0]?.[1]?.headers).not.toHaveProperty("X-Api-Key");
-    expect(fetchMock.mock.calls[1]?.[1]?.headers).toHaveProperty("X-Api-Key", "test-key");
-    expect(fetchMock.mock.calls[1]?.[1]?.headers).not.toHaveProperty("Authorization");
+    for (const [, options] of fetchMock.mock.calls.slice(1)) {
+      expect(options?.headers).toHaveProperty("X-Api-Key", "test-key");
+      expect(options?.headers).not.toHaveProperty("Authorization");
+    }
   });
 
   test("concurrent first requests accept terms once and use the final token", async () => {
