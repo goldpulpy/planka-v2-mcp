@@ -71,7 +71,7 @@ export type UpdateBoardMembershipOptions = z.infer<typeof UpdateBoardMembershipS
 // Response schemas
 const BoardMembershipResponseSchema = z.object({
   item: PlankaBoardMembershipSchema,
-  included: z.record(z.any()).optional(),
+  included: z.record(z.string(), z.any()).optional(),
 });
 
 // Function implementations
