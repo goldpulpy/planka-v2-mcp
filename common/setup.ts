@@ -1,16 +1,17 @@
 // Global variables to store user IDs
 let adminUserId: string | null = null;
 
+import { getUser } from "../operations/users.js";
 import { getUserIdByEmail } from "./utils.js";
 
 /**
- * Gets the admin user ID by looking up the user by email or username
+ * Resolves the user to add to newly created boards.
  *
  * This function will try the following methods in order:
  * 1. Use the cached admin user ID if available
  * 2. Use the PLANKA_ADMIN_ID environment variable if set (for backwards compatibility)
  * 3. Look up the admin user ID by email using PLANKA_ADMIN_EMAIL
- * 4. Look up the admin user ID by username using PLANKA_ADMIN_USERNAME
+ * 4. Use the API key owner or look up the agent by PLANKA_AGENT_EMAIL
  */
 export async function getAdminUserId(): Promise<string | null> {
   if (adminUserId) {
@@ -35,6 +36,12 @@ export async function getAdminUserId(): Promise<string | null> {
       }
     }
 
+    if (process.env.PLANKA_API_KEY?.trim()) {
+      const current = await getUser("me");
+      adminUserId = current.id;
+      return adminUserId;
+    }
+
     // Fallback to agent email
     const agentEmail = process.env.PLANKA_AGENT_EMAIL;
     if (agentEmail) {
@@ -46,7 +53,7 @@ export async function getAdminUserId(): Promise<string | null> {
     }
 
     console.error(
-      "Could not determine admin user ID. Please set PLANKA_ADMIN_ID, PLANKA_ADMIN_EMAIL, PLANKA_ADMIN_USERNAME, or PLANKA_AGENT_EMAIL.",
+      "Could not determine admin user ID. Please set PLANKA_ADMIN_ID, PLANKA_ADMIN_EMAIL, PLANKA_API_KEY, or PLANKA_AGENT_EMAIL.",
     );
     return null;
   } catch (error) {

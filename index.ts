@@ -17,6 +17,8 @@ import * as projects from "./operations/projects.js";
 import * as taskLists from "./operations/taskLists.js";
 import * as tasks from "./operations/tasks.js";
 import * as users from "./operations/users.js";
+import * as webhooks from "./operations/webhooks.js";
+import * as boardFilters from "./tools/board-filters.js";
 
 // Import custom tools
 import {
@@ -73,7 +75,12 @@ registerTool(
     name: z.string().optional().describe("The name of the project or board"),
     description: z.string().optional().describe("The description of the project"),
     position: z.number().optional().describe("The position of the board"),
+    defaultView: z
+      .enum(["kanban", "grid", "list"])
+      .optional()
+      .describe("Default view for update_board"),
     type: z.string().optional().describe("The type of the project (private/shared) or board"),
+    showCardCounter: boards.UpdateBoardSchema.shape.showCardCounter,
     backgroundType: z
       .enum(["gradient", "image"])
       .optional()
@@ -157,6 +164,8 @@ registerTool(
           name: args.name,
           position: args.position,
           defaultCardType: args.type as any,
+          defaultView: args.defaultView,
+          showCardCounter: args.showCardCounter,
         });
         break;
 
@@ -287,7 +296,10 @@ registerTool(
       .enum(["project", "story"])
       .optional()
       .describe("The type of the card (project or story)"),
-    description: z.string().optional().describe("The description of the card"),
+    description: z
+      .string()
+      .optional()
+      .describe("Card description with optional @username mentions"),
     position: z.number().optional().describe("The position of the card"),
     dueDate: z.string().optional().describe("The due date for the card (ISO format)"),
     isCompleted: z.boolean().optional().describe("Whether the card is completed"),
@@ -317,7 +329,7 @@ registerTool(
           name: args.name as string,
           type: (args.type as "project" | "story") || "project",
           description: (args.description as string) || null,
-          position: (args.position as number) || 65535,
+          position: args.position,
           dueDate: args.dueDate,
         });
         break;
@@ -710,7 +722,12 @@ registerTool(
       .describe("The action to perform"),
     id: z.string().optional().describe("The ID of the comment"),
     cardId: z.string().optional().describe("The ID of the card"),
-    text: z.string().optional().describe("The text content of the comment"),
+    text: z.string().optional().describe("Comment text with optional @username mentions"),
+    replyToId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("For create, reply to this comment on the same card"),
   },
   async (args) => {
     let result;
@@ -727,6 +744,7 @@ registerTool(
         result = await comments.createComment({
           cardId: args.cardId,
           text: args.text,
+          replyToId: args.replyToId,
         });
         break;
 
@@ -739,6 +757,7 @@ registerTool(
       case "update":
         if (!args.id || !args.text) throw new Error("id and text are required for update action");
         result = await comments.updateComment(args.id, {
+          cardId: args.cardId,
           text: args.text,
         });
         break;
@@ -879,6 +898,86 @@ registerTool(
     return {
       content: [{ type: "text", text: JSON.stringify(result) }],
     };
+  },
+);
+
+registerTool(
+  "mcp_kanban_board_filters",
+  "Find cards across lists and manage named filters for this MCP session",
+  {
+    action: z.enum(["filter", "save", "get_saved", "delete"]),
+    boardId: z.string().min(1),
+    name: z.string().trim().min(1).max(128).optional().describe("Saved filter name"),
+    ...boardFilters.BoardFilterSchema.shape,
+  },
+  async ({ action, boardId, name, ...criteria }) => {
+    let result;
+    switch (action) {
+      case "filter": {
+        const filter = name
+          ? boardFilters.getSavedFilter(boardId, name)
+          : boardFilters.BoardFilterSchema.parse(criteria);
+        if (name && Object.keys(criteria).length) {
+          throw new Error("Provide either a saved filter name or filter criteria");
+        }
+        result = await boardFilters.filterBoardCards(boardId, filter);
+        break;
+      }
+      case "save":
+        if (!name) throw new Error("name is required to save a filter");
+        result = boardFilters.saveFilter(
+          boardId,
+          name,
+          boardFilters.BoardFilterSchema.parse(criteria),
+        );
+        break;
+      case "get_saved":
+        result = boardFilters.getSavedFilters(boardId);
+        break;
+      case "delete":
+        if (!name) throw new Error("name is required to delete a filter");
+        result = boardFilters.deleteFilter(boardId, name);
+        break;
+      default:
+        throw new Error(`Unknown action: ${action}`);
+    }
+    return { content: [{ type: "text", text: JSON.stringify(result) }] };
+  },
+);
+
+registerTool(
+  "mcp_kanban_webhook_manager",
+  "Manage Planka webhooks scoped to projects, boards or acting users. Requires admin access.",
+  {
+    action: z.enum(["get_all", "create", "update", "delete"]),
+    id: z.string().min(1).optional().describe("Webhook ID for update or delete"),
+    allowUnscoped: z
+      .boolean()
+      .optional()
+      .describe("Allow update to remove the last scope and receive instance-wide events"),
+    ...webhooks.WebhookOptionsSchema.shape,
+  },
+  async ({ action, id, allowUnscoped, ...options }) => {
+    let result;
+    switch (action) {
+      case "get_all":
+        result = await webhooks.getWebhooks();
+        break;
+      case "create":
+        result = await webhooks.createWebhook(options);
+        break;
+      case "update":
+        if (!id) throw new Error("id is required for update action");
+        result = await webhooks.updateWebhook(id, options, allowUnscoped);
+        break;
+      case "delete":
+        if (!id) throw new Error("id is required for delete action");
+        result = await webhooks.deleteWebhook(id);
+        break;
+      default:
+        throw new Error(`Unknown action: ${action}`);
+    }
+    return { content: [{ type: "text", text: JSON.stringify(result) }] };
   },
 );
 

@@ -1,10 +1,8 @@
 import { z } from "zod";
-// Import functions from operations directory
-import { getBoard } from "../operations/boards.js";
+import { PlankaCardLabelSchema, PlankaLabelSchema, PlankaListSchema } from "../common/types.js";
+import { getBoardWithIncluded } from "../operations/boards.js";
 import { getCards } from "../operations/cards.js";
 import { getComments } from "../operations/comments.js";
-import { getLabels } from "../operations/labels.js";
-import { getLists } from "../operations/lists.js";
 import { getTasks } from "../operations/tasks.js";
 
 /**
@@ -32,6 +30,12 @@ export const getBoardSummarySchema = z.object({
  */
 export type GetBoardSummaryParams = z.infer<typeof getBoardSummarySchema>;
 
+const BoardSummaryIncludedSchema = z.object({
+  lists: z.array(PlankaListSchema),
+  labels: z.array(PlankaLabelSchema),
+  cardLabels: z.array(PlankaCardLabelSchema.pick({ cardId: true, labelId: true })),
+});
+
 /**
  * Retrieves a comprehensive summary of a board including lists, cards, tasks, and statistics
  *
@@ -50,37 +54,22 @@ export async function getBoardSummary(params: GetBoardSummaryParams) {
   const { boardId, includeTaskDetails, includeComments } = params;
 
   try {
-    // Get the board details
-    const board = await getBoard(boardId);
-
-    if (!board) {
-      throw new Error(`Board with ID ${boardId} not found`);
-    }
-
-    // Get all lists on the board
-    const allLists = await getLists(boardId);
+    const { item: board, included } = await getBoardWithIncluded(boardId);
+    const { lists, labels, cardLabels } = BoardSummaryIncludedSchema.parse(included);
 
     // Get all cards for each list
     const listsWithCards = await Promise.all(
-      allLists.map(async (list: any) => {
+      lists.map(async (list) => {
         const listCards = await getCards(list.id);
 
         // Get tasks for each card if requested
         const cardsWithDetails = await Promise.all(
-          listCards.map(async (card: any) => {
-            let taskDetails: any[] = [];
-            if (includeTaskDetails) {
-              taskDetails = await getTasks(card.id);
-            }
-
-            // Get comments if requested
-            let cardComments: any[] = [];
-            if (includeComments) {
-              cardComments = await getComments(card.id);
-            }
+          listCards.map(async (card) => {
+            const taskDetails = includeTaskDetails ? await getTasks(card.id) : [];
+            const cardComments = includeComments ? await getComments(card.id) : undefined;
 
             // Calculate task completion percentage
-            const completedTasks = taskDetails.filter((task: any) => task.isCompleted).length;
+            const completedTasks = taskDetails.filter((task) => task.isCompleted).length;
             const totalTasks = taskDetails.length;
             const completionPercentage =
               totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
@@ -95,7 +84,7 @@ export async function getBoardSummary(params: GetBoardSummaryParams) {
                     completionPercentage,
                   }
                 : undefined,
-              comments: includeComments ? cardComments : undefined,
+              comments: cardComments,
             };
           }),
         );
@@ -108,53 +97,39 @@ export async function getBoardSummary(params: GetBoardSummaryParams) {
       }),
     );
 
-    // Get all labels for the board
-    const boardLabels = await getLabels(boardId);
-
-    // Calculate overall statistics
-    const totalCards = listsWithCards.reduce((sum: number, list: any) => sum + list.cardCount, 0);
+    const cardIds = new Set(listsWithCards.flatMap((list) => list.cards.map((card) => card.id)));
+    const totalCards = cardIds.size;
 
     // Find specific lists by name
-    const backlogList = listsWithCards.find((list: any) => list.name?.toLowerCase() === "backlog");
+    const backlogList = listsWithCards.find((list) => list.name?.toLowerCase() === "backlog");
     const inProgressList = listsWithCards.find(
-      (list: any) => list.name?.toLowerCase() === "in progress",
+      (list) => list.name?.toLowerCase() === "in progress",
     );
-    const testingList = listsWithCards.find((list: any) => list.name?.toLowerCase() === "testing");
-    const doneList = listsWithCards.find((list: any) => list.name?.toLowerCase() === "done");
+    const testingList = listsWithCards.find((list) => list.name?.toLowerCase() === "testing");
+    const doneList = listsWithCards.find((list) => list.name?.toLowerCase() === "done");
 
-    // Count cards with specific labels
-    const urgentCards = listsWithCards
-      .flatMap((list: any) => list.cards)
-      .filter((card: any) =>
-        card.labelIds?.some((labelId: string) =>
-          boardLabels.find(
-            (label: any) => label.id === labelId && label.name?.toLowerCase() === "urgent",
-          ),
-        ),
-      ).length;
-
-    const bugCards = listsWithCards
-      .flatMap((list: any) => list.cards)
-      .filter((card: any) =>
-        card.labelIds?.some((labelId: string) =>
-          boardLabels.find(
-            (label: any) => label.id === labelId && label.name?.toLowerCase() === "bug",
-          ),
-        ),
-      ).length;
+    const labelNames = new Map(labels.map((label) => [label.id, label.name?.toLowerCase()]));
+    const urgentCards = new Set<string>();
+    const bugCards = new Set<string>();
+    for (const { cardId, labelId } of cardLabels) {
+      if (!cardIds.has(cardId)) continue;
+      const name = labelNames.get(labelId);
+      if (name === "urgent") urgentCards.add(cardId);
+      if (name === "bug") bugCards.add(cardId);
+    }
 
     return {
       board,
       lists: listsWithCards,
-      labels: boardLabels,
+      labels,
       stats: {
         totalCards,
         backlogCount: backlogList?.cardCount || 0,
         inProgressCount: inProgressList?.cardCount || 0,
         testingCount: testingList?.cardCount || 0,
         doneCount: doneList?.cardCount || 0,
-        urgentCount: urgentCards,
-        bugCount: bugCards,
+        urgentCount: urgentCards.size,
+        bugCount: bugCards.size,
         completionPercentage:
           totalCards > 0 ? Math.round(((doneList?.cardCount || 0) / totalCards) * 100) : 0,
       },

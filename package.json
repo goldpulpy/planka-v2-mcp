@@ -29,6 +29,7 @@
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js tests --testPathIgnorePatterns=tests/integration.test.ts",
     "test:coverage": "npm test -- --coverage",
     "test:integration": "node --experimental-vm-modules node_modules/jest/bin/jest.js tests/integration.test.ts",
+    "test:e2e": "npm run build && node tests/test-mcp.js",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format .",

@@ -1,7 +1,69 @@
+mcp-server:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "index.ts"
+
+tools:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "tools/**"
+
+operations:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "operations/**"
+
+shared:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "common/**"
+
+authentication:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "common/setup.ts"
+          - "common/utils.ts"
+          - ".env.example"
+
+webhooks:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "operations/webhooks.ts"
+          - "tests/webhooks.test.ts"
+
+board-filters:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "tools/board-filters.ts"
+          - "tests/board-filters.test.ts"
+
 tests:
   - changed-files:
       - any-glob-to-any-file:
           - "tests/**"
+
+integration-tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "tests/integration.test.ts"
+
+e2e:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "tests/test-mcp.js"
+
+seed:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "scripts/seed*"
+          - "tsconfig.seed.json"
+          - "tests/seed-cli.test.ts"
+          - "tests/boardSeed.test.ts"
+
+docker:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "dev/docker-compose.yml"
 
 documentation:
   - changed-files:
@@ -9,6 +71,13 @@ documentation:
           - "README.md"
           - "SECURITY.md"
           - "CONTRIBUTING.md"
+          - "AGENTS.md"
+          - "docs/**"
+
+security:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "SECURITY.md"
 
 dependencies:
   - changed-files:
@@ -17,6 +86,7 @@ dependencies:
           - "**/package-lock.json"
           - "**/yarn.lock"
           - "**/pnpm-lock.yaml"
+          - ".github/dependabot.yml"
 
 ci:
   - changed-files:
@@ -24,6 +94,17 @@ ci:
           - ".github/workflows/**"
           - ".github/*.yml"
           - ".github/*.yaml"
+
+release:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/workflows/cd.yml"
+          - "common/version.ts"
+
+javascript:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/*.js"
 
 typescript:
   - changed-files:
@@ -41,3 +122,7 @@ config:
           - "**/*.setup.ts"
           - "**/*.setup.js"
           - "**/biome.json"
+          - "**/tsconfig.json"
+          - "**/tsconfig.*.json"
+          - ".env.example"
+          - ".gitignore"

@@ -481,6 +481,7 @@ Options:
 
 Environment:
   PLANKA_BASE_URL        Planka server URL (required, loaded from .env or process)
+  PLANKA_API_KEY         Agent API key (takes precedence over email and password)
   PLANKA_AGENT_EMAIL     Agent email for authentication
   PLANKA_AGENT_PASSWORD  Agent password for authentication
 

@@ -41,6 +41,23 @@ describe("task operations", () => {
     });
   });
 
+  test("preserves position zero when creating a task", async () => {
+    plankaRequest.mockResolvedValueOnce({ item: task });
+    await tasks.createTask({ taskListId: taskList.id, name: "Task", position: 0 });
+    expect(plankaRequest).toHaveBeenCalledWith("/api/task-lists/task-list-1/tasks", {
+      method: "POST",
+      body: { name: "Task", position: 0 },
+    });
+  });
+
+  test("rejects incomplete task results when one list fails", async () => {
+    getTaskLists.mockResolvedValueOnce([{ id: "task-list-1" }, { id: "task-list-2" }]);
+    plankaRequest
+      .mockResolvedValueOnce({ included: { tasks: [task] } })
+      .mockRejectedValueOnce(new Error("offline"));
+    await expect(tasks.getTasks("card-1")).rejects.toThrow("offline");
+  });
+
   test("creates a default task list when card compatibility mode finds none", async () => {
     getTaskLists.mockResolvedValueOnce([]);
     createTaskList.mockResolvedValueOnce(taskList);

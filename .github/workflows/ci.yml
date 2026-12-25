@@ -17,6 +17,8 @@ jobs:
   checks:
     name: Checks / Node ${{ matrix.node-version }}
     runs-on: ubuntu-latest
+    env:
+      COMPOSE_PROJECT_NAME: planka-ci
     strategy:
       fail-fast: false
       matrix:
@@ -36,3 +38,22 @@ jobs:
 
       - name: Run quality checks
         run: npm run qc
+
+      - name: Run live Planka tests
+        if: matrix.node-version == '20'
+        timeout-minutes: 10
+        env:
+          PLANKA_BASE_URL: http://localhost:3000
+          PLANKA_AGENT_EMAIL: admin@example.com
+          PLANKA_AGENT_PASSWORD: admin
+        run: |
+          npm run planka:up
+          curl --fail --silent --show-error --output /dev/null \
+            --retry 30 --retry-all-errors --retry-delay 2 --max-time 5 \
+            "$PLANKA_BASE_URL/api/bootstrap"
+          npm run test:integration -- --runInBand
+          npm run test:e2e
+
+      - name: Stop Planka
+        if: always() && matrix.node-version == '20'
+        run: npm run planka:clear

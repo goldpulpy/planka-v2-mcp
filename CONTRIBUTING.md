@@ -20,9 +20,9 @@ npm run inspector
 
 Set the required `PLANKA_*` values in a local `.env` file. Use `.env.example` as the reference and never commit real credentials.
 
-After creating an account for the MCP server, log in to the Planka web interface with
-that account and accept the terms of service. This first-login step is required for every
-new account, including accounts created on the Planka demo.
+Set `PLANKA_API_KEY` for the agent account or configure its email and password.
+Password login automatically accepts the current terms on the agent's behalf when
+Planka requests acceptance. The API key takes precedence.
 
 ### Local Planka instance
 
