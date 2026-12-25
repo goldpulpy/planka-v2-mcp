@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: on-failure
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: planka
+      POSTGRES_HOST_AUTH_METHOD: trust
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "planka"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  planka:
+    image: ghcr.io/plankanban/planka:latest
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - data:/app/data
+    ports:
+      - "127.0.0.1:${PLANKA_WEB_PORT:-3000}:1337"
+    environment:
+      BASE_URL: http://localhost:${PLANKA_WEB_PORT:-3000}
+      DATABASE_URL: postgresql://postgres@postgres/planka
+      SECRET_KEY: ${PLANKA_SECRET_KEY:-local-planka-secret}
+      DEFAULT_ADMIN_EMAIL: admin@example.com
+      DEFAULT_ADMIN_PASSWORD: admin
+      DEFAULT_ADMIN_NAME: Administrator
+      DEFAULT_ADMIN_USERNAME: admin
+
+  planka-mcp:
+    image: goldpulpy/planka-v2-mcp:latest
+    depends_on:
+      planka:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${MCP_HTTP_PORT:-3001}:3000"
+    environment:
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:?Set MCP_AUTH_TOKEN in .env or export it before starting Compose}
+      PLANKA_BASE_URL: http://planka:1337
+      PLANKA_API_KEY: ${PLANKA_API_KEY:-}
+      PLANKA_AGENT_EMAIL: ${PLANKA_AGENT_EMAIL:-admin@example.com}
+      PLANKA_AGENT_PASSWORD: ${PLANKA_AGENT_PASSWORD:-admin}
+
+volumes:
+  data:
+  db-data:
