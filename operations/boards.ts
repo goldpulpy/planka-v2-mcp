@@ -88,7 +88,7 @@ const _BoardsResponseSchema = z.object({
 
 const BoardResponseSchema = z.object({
   item: PlankaBoardSchema,
-  included: z.record(z.string(), z.any()).optional(),
+  included: z.record(z.string(), z.unknown()).optional(),
 });
 
 // Function implementations
@@ -264,10 +264,13 @@ export async function getBoardsStrict(projectId: string) {
  * @throws {Error} If retrieving the board fails
  */
 export async function getBoard(id: string) {
+  return (await getBoardWithIncluded(id)).item;
+}
+
+export async function getBoardWithIncluded(id: string) {
   try {
     const response = await plankaRequest(`/api/boards/${id}`);
-    const parsedResponse = BoardResponseSchema.parse(response);
-    return parsedResponse.item;
+    return BoardResponseSchema.parse(response);
   } catch (error) {
     throw new Error(
       `Failed to get board: ${error instanceof Error ? error.message : String(error)}`,

@@ -91,9 +91,8 @@ export type BatchCreateTasksOptions = z.infer<typeof BatchCreateTasksSchema>;
 export type UpdateTaskOptions = z.infer<typeof UpdateTaskSchema>;
 
 // Response schemas
-const _TasksResponseSchema = z.object({
-  items: z.array(PlankaTaskSchema),
-  included: z.record(z.string(), z.any()).optional(),
+const TaskListTasksSchema = z.object({
+  included: z.object({ tasks: z.array(PlankaTaskSchema) }),
 });
 
 const TaskResponseSchema = z.object({
@@ -114,9 +113,9 @@ export async function createTask(options: CreateTaskOptions) {
 
     // If cardId is provided instead of taskListId (v1 compatibility)
     if (!targetTaskListId && options.cardId) {
-      const lists = await taskLists.getTaskLists(options.cardId);
-      if (lists && lists.length > 0) {
-        targetTaskListId = lists[0].id;
+      const [firstList] = await taskLists.getTaskLists(options.cardId);
+      if (firstList) {
+        targetTaskListId = firstList.id;
       } else {
         // Create a default Task List if none exists
         const newList = await taskLists.createTaskList({
@@ -135,7 +134,7 @@ export async function createTask(options: CreateTaskOptions) {
       method: "POST",
       body: {
         name: options.name,
-        position: options.position || 65535,
+        position: options.position ?? 65535,
       },
     });
 
@@ -186,14 +185,9 @@ export async function getTaskListTasks(taskListId: string) {
   try {
     const response = await plankaRequest(`/api/task-lists/${taskListId}`);
 
-    if (response && typeof response === "object" && (response as any).included?.tasks) {
-      return (response as any).included.tasks;
-    }
-
-    return [];
+    return TaskListTasksSchema.parse(response).included.tasks;
   } catch (error) {
-    console.error(`Error getting tasks for task list ${taskListId}:`, error);
-    return [];
+    throw new Error(`Failed to get tasks for task list ${taskListId}: ${error}`, { cause: error });
   }
 }
 
@@ -204,20 +198,12 @@ export async function getTaskListTasks(taskListId: string) {
  * @returns {Promise<Array<object>>} Flattened array of all tasks in the card
  */
 export async function getTasks(cardId: string) {
-  try {
-    const lists = await taskLists.getTaskLists(cardId);
-    const allTasks = [];
-
-    for (const list of lists) {
-      const tasks = await getTaskListTasks(list.id);
-      allTasks.push(...tasks);
-    }
-
-    return allTasks;
-  } catch (error) {
-    console.error(`Error getting tasks for card ${cardId}:`, error);
-    return [];
+  const lists = await taskLists.getTaskLists(cardId);
+  const allTasks = [];
+  for (const list of lists) {
+    allTasks.push(...(await getTaskListTasks(list.id)));
   }
+  return allTasks;
 }
 
 /**
@@ -233,7 +219,7 @@ export async function getTasks(cardId: string) {
 export async function getTask(cardId: string, id: string) {
   try {
     const tasks = await getTasks(cardId);
-    const task = tasks.find((task: any) => task.id === id);
+    const task = tasks.find((task) => task.id === id);
     if (task) return task;
 
     throw new Error(`Task ${id} not found on card ${cardId}`);

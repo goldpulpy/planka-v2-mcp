@@ -84,11 +84,20 @@ describe("card operations", () => {
     });
   });
 
-  test("returns an empty card list when list lookup fails", async () => {
-    jest.spyOn(console, "error").mockImplementation(() => {});
-    plankaRequest.mockRejectedValueOnce(new Error("offline"));
+  test("preserves position zero when duplicating a card", async () => {
+    plankaRequest.mockResolvedValueOnce({ item: card }).mockResolvedValueOnce({ item: card });
+    await cards.duplicateCard(card.id, 0);
+    expect(plankaRequest).toHaveBeenLastCalledWith("/api/lists/list-1/cards", {
+      method: "POST",
+      body: expect.objectContaining({ position: 0 }),
+    });
+  });
+
+  test("distinguishes an empty list from a failed lookup", async () => {
+    plankaRequest.mockResolvedValueOnce({ items: [] }).mockRejectedValueOnce(new Error("offline"));
 
     await expect(cards.getCards("list-1")).resolves.toEqual([]);
+    await expect(cards.getCards("list-1")).rejects.toThrow("offline");
   });
 
   test("reports stopwatch status for idle and running cards", async () => {

@@ -30,6 +30,7 @@ const filters = await import("../tools/board-filters.js");
 const cards = await import("../operations/cards.js");
 const cardMemberships = await import("../operations/cardMemberships.js");
 const taskLists = await import("../operations/taskLists.js");
+const tasks = await import("../operations/tasks.js");
 const boardMemberships = await import("../operations/boardMemberships.js");
 
 describe("operation CRUD wrappers", () => {
@@ -368,6 +369,16 @@ describe("operation CRUD wrappers", () => {
       "/api/cards/card-1/card-memberships/userId:user-1",
       { method: "DELETE" },
     );
+  });
+
+  test("task creation stops before writing if the card lookup fails or omits task lists", async () => {
+    plankaRequest
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ item: card, included: {} });
+    const options = { cardId: card.id, name: "Task" };
+    await expect(tasks.createTask(options)).rejects.toThrow("offline");
+    await expect(tasks.createTask(options)).rejects.toThrow("taskLists");
+    expect(plankaRequest.mock.calls).toEqual([["/api/cards/card-1"], ["/api/cards/card-1"]]);
   });
 
   test("task list operations use card and task-list endpoints", async () => {

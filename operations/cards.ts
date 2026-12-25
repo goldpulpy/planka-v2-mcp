@@ -166,8 +166,7 @@ export async function getCards(listId: string) {
     const parsedResponse = CardsResponseSchema.parse(response);
     return parsedResponse.items;
   } catch (error) {
-    console.error(`Error getting cards for list ${listId}:`, error);
-    return [];
+    throw new Error(`Failed to get cards for list ${listId}: ${error}`, { cause: error });
   }
 }
 
@@ -286,7 +285,7 @@ export async function duplicateCard(id: string, position?: number) {
       name: `Copy of ${originalCard.name}`,
       type: originalCard.type,
       description: originalCard.description ?? null,
-      position: position || 65535,
+      position,
     });
 
     return newCard;

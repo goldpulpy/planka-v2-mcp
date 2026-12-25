@@ -90,6 +90,10 @@ export async function createTaskList(options: CreateTaskListOptions) {
   }
 }
 
+const CardTaskListsSchema = z.object({
+  included: z.object({ taskLists: z.array(PlankaTaskListSchema) }),
+});
+
 /**
  * Retrieves all task lists for a specific card
  *
@@ -100,14 +104,9 @@ export async function getTaskLists(cardId: string) {
   try {
     const response = await plankaRequest(`/api/cards/${cardId}`);
 
-    if (response && typeof response === "object" && (response as any).included?.taskLists) {
-      return (response as any).included.taskLists;
-    }
-
-    return [];
+    return CardTaskListsSchema.parse(response).included.taskLists;
   } catch (error) {
-    console.error(`Error getting task lists for card ${cardId}:`, error);
-    return [];
+    throw new Error(`Failed to get task lists for card ${cardId}: ${error}`, { cause: error });
   }
 }
 

@@ -118,17 +118,11 @@ export async function createComment(options: CreateCommentOptions) {
  */
 export async function getComments(cardId: string) {
   const comments: z.infer<typeof PlankaCommentSchema>[] = [];
-  try {
-    for await (const { items } of commentPages(cardId)) {
-      comments.push(...items);
-      if (items.length < 50) break;
-    }
-    return comments;
-  } catch (error) {
-    if (comments.length) throw error;
-    console.error(`Error getting comments for card ${cardId}:`, error);
-    return [];
+  for await (const { items } of commentPages(cardId)) {
+    comments.push(...items);
+    if (items.length < 50) break;
   }
+  return comments;
 }
 
 /**

@@ -329,7 +329,7 @@ registerTool(
           name: args.name as string,
           type: (args.type as "project" | "story") || "project",
           description: (args.description as string) || null,
-          position: (args.position as number) || 65535,
+          position: args.position,
           dueDate: args.dueDate,
         });
         break;
