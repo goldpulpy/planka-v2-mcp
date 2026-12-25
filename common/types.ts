@@ -38,7 +38,7 @@ export const PlankaBoardSchema = z.object({
 export const PlankaListSchema = z.object({
   id: z.string(),
   boardId: z.string(),
-  name: z.string(),
+  name: z.string().nullable(),
   type: z.enum(["active", "closed", "archive", "trash"]).optional(),
   position: z.number().nullable(),
   color: z.string().nullable().optional(),

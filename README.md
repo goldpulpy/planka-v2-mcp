@@ -59,13 +59,15 @@ This MCP server exposes the Planka v2 API through the Model Context Protocol (MC
 
 ## Supported Planka Versions
 
-| Planka Version | Status              |
-| -------------- | ------------------- |
-| 2.0.0-rc.2     | ✅ Tested           |
-| 2.1.1          | ✅ Tested           |
-| 2.2.1          | ✅ Tested           |
-| 2.3.1          | ✅ Tested           |
-| Newer 2.x      | ⚠️ Expected to work |
+The version links point to the authentication code for each listed Planka Community release. The API key column reflects source verification. The MCP column records runtime testing.
+
+| Planka version                                                                                             | API key support | MCP status          |
+| ---------------------------------------------------------------------------------------------------------- | --------------- | ------------------- |
+| [2.0.0-rc.2](https://github.com/plankanban/planka/blob/v2.0.0-rc.2/server/api/hooks/current-user/index.js) | No              | ✅ Tested           |
+| [2.1.1](https://github.com/plankanban/planka/blob/2.1.1/server/api/hooks/current-user/index.js)            | Yes             | ✅ Tested           |
+| [2.2.1](https://github.com/plankanban/planka/blob/v2.2.1/server/api/hooks/current-user/index.js)           | Yes             | ✅ Tested           |
+| [2.3.1](https://github.com/plankanban/planka/blob/v2.3.1/server/api/hooks/current-user/index.js)           | Yes             | ✅ Tested           |
+| Newer 2.x                                                                                                  | Unverified      | ⚠️ Expected to work |
 
 ## Features
 
@@ -137,20 +139,20 @@ Project setup completed successfully.
 <details>
 <summary><strong>Available Tools</strong></summary>
 
-| Tool Name                 | Actions                                                                                                                                                                                                               | Description                                              |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `project_board_manager`   | `get_projects` · `create_project` · `get_project` · `update_project` · `delete_project` · `get_boards` · `create_board` · `get_board` · `update_board` · `delete_board` · `get_board_summary` · `get_project_summary` | Projects and boards, including aggregate summaries       |
-| `list_manager`            | `get_all` · `create` · `get_one` · `update` · `delete`                                                                                                                                                                | Kanban lists within a board                              |
-| `card_manager`            | `get_all` · `create` · `get_one` · `update` · `move` · `duplicate` · `delete` · `create_with_tasks` · `get_details`                                                                                                   | Cards, including one-shot creation with a task checklist |
-| `stopwatch`               | `start` · `stop` · `get` · `reset`                                                                                                                                                                                    | Time tracking on a card                                  |
-| `label_manager`           | `get_all` · `create` · `update` · `delete` · `add_to_card` · `remove_from_card`                                                                                                                                       | Board labels and their assignment to cards               |
-| `task_list_manager`       | `get_all` · `create` · `get_one` · `update` · `delete`                                                                                                                                                                | Task Lists inside a card (Planka v2.0 entity)            |
-| `task_manager`            | `get_all` · `create` · `batch_create` · `get_one` · `update` · `delete` · `complete_task`                                                                                                                             | Individual tasks, including bulk creation                |
-| `comment_manager`         | `get_all` · `create` · `get_one` · `update` · `delete`                                                                                                                                                                | Comments on a card                                       |
-| `membership_manager`      | `get_all` · `create` · `get_one` · `update` · `delete`                                                                                                                                                                | Board-level membership and roles (`editor` / `viewer`)   |
-| `board_filters`           | `filter` · `save` · `get_saved` · `delete` | Find cards across lists and reuse named filters |
-| `webhook_manager`         | `get_all` · `create` · `update` · `delete` | Admin-managed webhooks scoped to projects, boards or users |
-| `card_membership_manager` | `get_all` · `get_users` · `create` · `delete`                                                                                                                                                                         | Assign/remove card members by **ID, email, or username** |
+| Tool Name                 | Actions                                                                                                                                                                                                               | Description                                                |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `project_board_manager`   | `get_projects` · `create_project` · `get_project` · `update_project` · `delete_project` · `get_boards` · `create_board` · `get_board` · `update_board` · `delete_board` · `get_board_summary` · `get_project_summary` | Projects and boards, including aggregate summaries         |
+| `list_manager`            | `get_all` · `create` · `get_one` · `update` · `delete`                                                                                                                                                                | Kanban lists within a board                                |
+| `card_manager`            | `get_all` · `create` · `get_one` · `update` · `move` · `duplicate` · `delete` · `create_with_tasks` · `get_details`                                                                                                   | Cards, including one-shot creation with a task checklist   |
+| `stopwatch`               | `start` · `stop` · `get` · `reset`                                                                                                                                                                                    | Time tracking on a card                                    |
+| `label_manager`           | `get_all` · `create` · `update` · `delete` · `add_to_card` · `remove_from_card`                                                                                                                                       | Board labels and their assignment to cards                 |
+| `task_list_manager`       | `get_all` · `create` · `get_one` · `update` · `delete`                                                                                                                                                                | Task Lists inside a card (Planka v2.0 entity)              |
+| `task_manager`            | `get_all` · `create` · `batch_create` · `get_one` · `update` · `delete` · `complete_task`                                                                                                                             | Individual tasks, including bulk creation                  |
+| `comment_manager`         | `get_all` · `create` · `get_one` · `update` · `delete`                                                                                                                                                                | Comments on a card                                         |
+| `membership_manager`      | `get_all` · `create` · `get_one` · `update` · `delete`                                                                                                                                                                | Board-level membership and roles (`editor` / `viewer`)     |
+| `board_filters`           | `filter` · `save` · `get_saved` · `delete`                                                                                                                                                                            | Find cards across lists and reuse named filters            |
+| `webhook_manager`         | `get_all` · `create` · `update` · `delete`                                                                                                                                                                            | Admin-managed webhooks scoped to projects, boards or users |
+| `card_membership_manager` | `get_all` · `get_users` · `create` · `delete`                                                                                                                                                                         | Assign/remove card members by **ID, email, or username**   |
 
 </details>
 
@@ -176,10 +178,26 @@ URL, and timestamps. It does not download or return attachment contents.
 
 ### Authentication
 
-Set `PLANKA_BASE_URL` and choose one authentication method.
+> [!IMPORTANT]
+> For Planka 2.0.0-rc.2, rc.3, and rc.4, use email and password. Leave `PLANKA_API_KEY` unset and configure
+> `PLANKA_AGENT_EMAIL` and `PLANKA_AGENT_PASSWORD` along with `PLANKA_BASE_URL`.
 
-- **API key (tested on Planka 2.3.1)**. In Planka Administration, open Users, edit the agent account, and create a key in the API Key tab. Copy it when displayed. Set `PLANKA_API_KEY` in the client's environment in place of the email and password shown below. The key takes precedence when both methods are configured.
-- **Email and password**. Set `PLANKA_AGENT_EMAIL` and `PLANKA_AGENT_PASSWORD`. When Planka requests terms acceptance, the server fetches the current terms and accepts them on behalf of the agent account. This includes first login and updated terms. Use this method only if you authorize that acceptance. For accounts requiring interactive two-factor verification, use an API key.
+API key support starts with stable Planka 2.0.0.
+
+Set `PLANKA_BASE_URL` to your Planka instance URL and use **`PLANKA_API_KEY`** for authentication. The server gives the API key precedence when both methods are configured.
+
+1. In Planka Administration, open **Users** and edit the dedicated agent account.
+2. Open the **API Key** tab, create a key, and copy it when displayed.
+3. Set `PLANKA_API_KEY` in your MCP client's environment using the examples below.
+
+<details>
+<summary><strong>Alternative authentication with email and password</strong></summary>
+
+For instances without API key support, replace `PLANKA_API_KEY` with both `PLANKA_AGENT_EMAIL` and `PLANKA_AGENT_PASSWORD`. For accounts requiring interactive two-factor verification, use an API key.
+
+When Planka requests terms acceptance, the server fetches the current terms and accepts them on behalf of the agent account. This includes first login and updated terms. Use password authentication only if you authorize that acceptance.
+
+</details>
 
 ### Configure Your MCP Client
 
@@ -193,9 +211,7 @@ The core config block is always:
   "args": ["-y", "@goldpulpy/planka-v2-mcp@latest"],
   "env": {
     "PLANKA_BASE_URL": "https://your-planka-instance.com",
-    "PLANKA_AGENT_EMAIL": "agent@yourdomain.com",
-    "PLANKA_AGENT_PASSWORD": "your-secure-password",
-    "PLANKA_IGNORE_SSL": "true"
+    "PLANKA_API_KEY": "your-planka-api-key"
   }
 }
 ```
@@ -209,9 +225,7 @@ The core config block is always:
   "args": ["/absolute/path/to/planka-v2-mcp/dist/index.js"],
   "env": {
     "PLANKA_BASE_URL": "https://your-planka-instance.com",
-    "PLANKA_AGENT_EMAIL": "agent@yourdomain.com",
-    "PLANKA_AGENT_PASSWORD": "your-secure-password",
-    "PLANKA_IGNORE_SSL": "true"
+    "PLANKA_API_KEY": "your-planka-api-key"
   }
 }
 ```
@@ -243,9 +257,7 @@ Most MCP clients share the exact same `mcpServers` JSON shape - only the config 
       "args": ["-y", "@goldpulpy/planka-v2-mcp@latest"],
       "env": {
         "PLANKA_BASE_URL": "https://your-planka-instance.com",
-        "PLANKA_AGENT_EMAIL": "agent@yourdomain.com",
-        "PLANKA_AGENT_PASSWORD": "your-secure-password",
-        "PLANKA_IGNORE_SSL": "true"
+        "PLANKA_API_KEY": "your-planka-api-key"
       }
     }
   }
@@ -269,9 +281,7 @@ Drop this block into the relevant config file:
 > ```bash
 > claude mcp add planka-mcp \
 >   --env PLANKA_BASE_URL=https://your-planka-instance.com \
->   --env PLANKA_AGENT_EMAIL=agent@yourdomain.com \
->   --env PLANKA_AGENT_PASSWORD=your-secure-password \
->   --env PLANKA_IGNORE_SSL=true \
+>   --env PLANKA_API_KEY=your-planka-api-key \
 >   -- npx -y @goldpulpy/planka-v2-mcp@latest
 > ```
 
@@ -292,9 +302,7 @@ args = ["-y", "@goldpulpy/planka-v2-mcp@latest"]
 
 [mcp_servers.planka-mcp.env]
 PLANKA_BASE_URL = "https://your-planka-instance.com"
-PLANKA_AGENT_EMAIL = "agent@yourdomain.com"
-PLANKA_AGENT_PASSWORD = "your-secure-password"
-PLANKA_IGNORE_SSL = "true"
+PLANKA_API_KEY = "your-planka-api-key"
 ```
 
 Or add it in one line:
@@ -322,9 +330,7 @@ mcpServers:
       - "@goldpulpy/planka-v2-mcp@latest"
     env:
       PLANKA_BASE_URL: https://your-planka-instance.com
-      PLANKA_AGENT_EMAIL: agent@yourdomain.com
-      PLANKA_AGENT_PASSWORD: your-secure-password
-      PLANKA_IGNORE_SSL: "true"
+      PLANKA_API_KEY: "your-planka-api-key"
 ```
 
 </details>
@@ -344,9 +350,7 @@ Edit `~/.config/zed/settings.json` (macOS/Linux) or `%APPDATA%\Zed\settings.json
       "args": ["-y", "@goldpulpy/planka-v2-mcp@latest"],
       "env": {
         "PLANKA_BASE_URL": "https://your-planka-instance.com",
-        "PLANKA_AGENT_EMAIL": "agent@yourdomain.com",
-        "PLANKA_AGENT_PASSWORD": "your-secure-password",
-        "PLANKA_IGNORE_SSL": "true"
+        "PLANKA_API_KEY": "your-planka-api-key"
       }
     }
   }
@@ -373,13 +377,13 @@ with the URL and authentication variables set as shown above.
 
 ## Environment Variables
 
-| Variable                | Required | Default | Description                                          |
-| ----------------------- | :------: | :-----: | ---------------------------------------------------- |
-| `PLANKA_BASE_URL`       |    ✅    |    -    | Full URL of your Planka instance                     |
-| `PLANKA_API_KEY`        | Optional |    -    | API key for the agent account                         |
+| Variable                |  Required   | Default | Description                                          |
+| ----------------------- | :---------: | :-----: | ---------------------------------------------------- |
+| `PLANKA_BASE_URL`       |     ✅      |    -    | Full URL of your Planka instance                     |
+| `PLANKA_API_KEY`        |  Optional   |    -    | Preferred on stable Planka 2.0.0 and later           |
 | `PLANKA_AGENT_EMAIL`    | Without key |    -    | Login email for the dedicated agent user             |
 | `PLANKA_AGENT_PASSWORD` | Without key |    -    | Password for the agent user                          |
-| `PLANKA_IGNORE_SSL`     |    ❌    | `false` | Skip SSL verification - self-signed/local certs only |
+| `PLANKA_IGNORE_SSL`     |     ❌      | `false` | Skip SSL verification - self-signed/local certs only |
 
 ## Security
 
@@ -437,14 +441,20 @@ npm run inspector
 
 The development instance requires Docker Compose and is available at
 `http://localhost:3000` (login: `admin@example.com` / `admin`). Update `.env` with
-that URL and login for local use. Stop the instance while preserving its data with `npm run planka:down`,
+that URL and a `PLANKA_API_KEY` created for your agent account. Stop the instance while preserving its data with `npm run planka:down`,
 or stop it and delete its volumes with `npm run planka:clear`.
+
+### End-to-end tests
+
+Run `npm run test:e2e` with a local Planka 2.3.1 instance and admin credentials in `.env`.
+The command builds the server, connects over MCP stdio, and exercises every advertised action.
+It creates temporary test data, including a user and a scoped webhook, and verifies cleanup.
 
 ### Seed a Demo Board
 
 The development-only seed command creates a representative board for local testing and
 demonstrations. Install the project dependencies and configure `.env` with a reachable Planka v2
-instance, `PLANKA_BASE_URL`, and either an API key or agent email and password before running it.
+instance and set `PLANKA_BASE_URL` and `PLANKA_API_KEY` before running it. The [alternative login](#authentication) also works.
 
 ```bash
 # Reuse or create the private "Demo Project", then create "Demo Board"
@@ -484,4 +494,4 @@ This project is forked from [Navya-Tecnologia/planka-v2-mcp](https://github.com/
 
 Licensed under the MIT License. See [LICENSE](./LICENSE) for details.
 
-<p align="center"><em>This project focuses exclusively on the MCP interface. For Planka server setup itself, see the <a href="https://docs.planka.app">official Planka documentation</a>.</em></p>
+<p align="center"><em>This project focuses exclusively on the MCP interface. For Planka server setup itself, see the <a href="https://docs.planka.cloud">official Planka documentation</a>.</em></p>

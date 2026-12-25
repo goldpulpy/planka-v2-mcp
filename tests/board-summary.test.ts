@@ -115,6 +115,28 @@ describe("getBoardSummary", () => {
     expect(plankaRequest).toHaveBeenCalledTimes(2);
   });
 
+  test("includes unnamed archive and trash lists returned by Planka", async () => {
+    const systemLists = ["archive", "trash"].map((type) => ({
+      ...list,
+      id: type,
+      type,
+      name: null,
+      position: null,
+    }));
+    plankaRequest
+      .mockResolvedValueOnce({
+        item: board,
+        included: { lists: systemLists, labels: [], cardLabels: [] },
+      })
+      .mockResolvedValue({ items: [] });
+
+    const summary = await getBoardSummary(getBoardSummarySchema.parse({ boardId: board.id }));
+
+    expect(summary.lists).toEqual(
+      systemLists.map((systemList) => ({ ...systemList, cards: [], cardCount: 0 })),
+    );
+  });
+
   test("rejects a summary when a list lookup fails", async () => {
     plankaRequest
       .mockResolvedValueOnce({
